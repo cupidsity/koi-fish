@@ -149,9 +149,9 @@ const WPROF=[.62,.86,.97,1,.99,.95,.89,.82,.74,.65,.55,.45,.36,.27,.19,.13];
 const fish=[];
 function spawnFish(rec,x,y){
   const r=rng(rec.seed),v=V[rec.v];
-  const f={rec,v,spots:v.make(r),len:lerp(62,76,r()),h:rnd(TAU),phase:rnd(TAU),sp:0,base:lerp(22,34,r()),cur:lerp(.3,1,r()),shy:lerp(.3,1,r()),wa:0,seg:[],mode:'wander',t:0,target:null,follow:null,region:null,flee:null,hide:null,rest:0};
+  const f={rec,v,spots:v.make(r),len:lerp(62,76,r()),h:rnd(TAU),phase:rnd(TAU),sp:0,base:lerp(22,34,r()),cur:lerp(.3,1,r()),shy:lerp(.3,1,r()),wa:0,vx:0,vy:0,wh:0,n1:rnd(TAU),n2:rnd(TAU),seg:[],mode:'wander',t:0,target:null,follow:null,region:null,flee:null,hide:null,rest:0};
   x=x??rnd(80,W-80);y=y??rnd(70,H-70);
-  for(let i=0;i<N;i++)f.seg.push({x:x-Math.cos(f.h)*i*3,y:y-Math.sin(f.h)*i*3});
+  f.wh=f.h;f.vx=Math.cos(f.h)*f.base*.5;f.vy=Math.sin(f.h)*f.base*.5;for(let i=0;i<N;i++)f.seg.push({x:x-Math.cos(f.h)*i*4,y:y-Math.sin(f.h)*i*4});
   fish.push(f);return f;
 }
 S.fish.forEach(r=>spawnFish(r));
@@ -174,7 +174,7 @@ function season(){if(S.set.season!=='auto')return S.set.season;const m=new Date(
 const app=new PIXI.Application();
 const L={};
 (async()=>{
-  await app.init({width:W,height:H,antialias:true,background:0x0e3b43,resolution:Math.min(3,(window.devicePixelRatio||1)*2),autoDensity:true});
+  await app.init({width:W,height:H,antialias:true,background:0x0e3b43,resolution:Math.min(2,window.devicePixelRatio||1),autoDensity:true});
   $('pond').appendChild(app.canvas);
   for(const k of['bed','light','shadow','koi','fx','surface','dark','glow','ui'])L[k]=app.stage.addChild(new PIXI.Graphics());
   L.light.blendMode='add';L.glow.blendMode='add';
@@ -240,7 +240,7 @@ function splash(){
 }
 function scare(){
   for(let i=0;i<3;i++){const x=rnd(100,380),y=rnd(80,240);ripple(x,y,110,1,2.2);ripple(x,y,70,.8,2.2)}
-  for(const f of fish){const p=f.seg[0];let best=pads[0],bd=1e9;for(const pd of pads){const d=Math.hypot(pd.x-p.x,pd.y-p.y);if(d<bd){bd=d;best=pd}}f.hide={pad:best,t1:now+5+f.shy*3,a:rnd(TAU)};f.follow=f.region=null}
+  for(const f of fish){const p=f.seg[0];let best=pads[0],bd=1e9;for(const pd of pads){const d=Math.hypot(pd.x-p.x,pd.y-p.y);if(d<bd){bd=d;best=pd}}f.hide={pad:best,t1:now+5+f.shy*3};f.follow=f.region=null}
   lure=null;log('<b>Sensor: rapid swipes</b> · big waves! The koi hide under the lily pads');
 }
 function curious(dir){lure={x:dir==='left'?150:330,y:rnd(130,190),tx:dir==='left'?150:330,until:now+6};log('<b>Sensor: slow back-and-forth</b> · the koi get curious and follow your hand')}
@@ -287,36 +287,44 @@ function step(dt){
 }
 
 function moveFish(f,dt,night){
-  const s=sizeOf(f),hd=f.seg[0];let vx=Math.cos(f.h),vy=Math.sin(f.h),want=f.base*(1-night*.45),turn=2.2,k;
-  // wander
-  f.wa=clamp(f.wa+rnd(-1,1)*dt*1.6,-.9,.9);vx+=Math.cos(f.h+f.wa)*.7;vy+=Math.sin(f.h+f.wa)*.7;
-  // what it wants right now
-  let tgt=null,mode='wander';
-  if(f.hide&&now<f.hide.t1){f.hide.a+=dt*.5;const p=f.hide.pad;tgt={x:p.x+Math.cos(f.hide.a)*p.r*.35,y:p.y+Math.sin(f.hide.a)*p.r*.35};mode='hide';
-    const d=Math.hypot(p.x-hd.x,p.y-hd.y);want=d>p.r?95:12;turn=4}
+  const s=sizeOf(f),hd=f.seg[0];
+  let want=f.base*(1-night*.4),force=26,maxTurn=1.1,tgt=null,arrive=60,mode='wander',dir=null;
+  // smooth wandering: the heading drifts on slow waves, never jitters
+  f.wh+=(Math.sin(now*.31+f.n1)*.5+Math.sin(now*.13+f.n2)*.5)*dt*.6;
+  dir=[Math.cos(f.wh),Math.sin(f.wh)];
+  if(f.hide&&now<f.hide.t1){const p=f.hide.pad;tgt={x:p.x,y:p.y};want=90;force=90;maxTurn=2.6;arrive=p.r*1.2;mode='hide'}
   else{f.hide=null;
-    if(f.flee&&now<f.flee.t1){k=Math.hypot(hd.x-f.flee.x,hd.y-f.flee.y)||1;vx+=(hd.x-f.flee.x)/k*4;vy+=(hd.y-f.flee.y)/k*4;want=120;turn=5;mode='flee'}
+    if(f.flee&&now<f.flee.t1){const k=Math.hypot(hd.x-f.flee.x,hd.y-f.flee.y)||1;dir=[(hd.x-f.flee.x)/k,(hd.y-f.flee.y)/k];want=115;force=150;maxTurn=3.2;mode='flee'}
     else{f.flee=null;
-      let best=null,bd=230;for(const p of pellets){if(p.born>now)continue;const d=Math.hypot(p.x-hd.x,p.y-hd.y);if(d<bd){bd=d;best=p}}
-      if(best){tgt=best;want=lerp(48,60,f.cur);mode='food';if(bd<5*s+2){best.gone=1;eat(f,best)}}
-      else if(lure&&f.cur>.35){tgt={x:lure.x+Math.cos(f.phase*.2)*26,y:lure.y+Math.sin(f.phase*.23)*18};want=40;mode='lure'}
-      else if(f.follow&&now>f.follow.t0&&now<f.follow.t1){vx+=f.follow.dx*2.6;vy+=f.follow.dy*2.6;want=f.base*1.9;mode='ride'}
-      else if(f.region&&now>f.region.t0&&now<f.region.t1){if(!f.rt||Math.hypot(f.rt.x-hd.x,f.rt.y-hd.y)<12||f.rt.y<f.region.y0-1||f.rt.y>f.region.y1+1)f.rt={x:rnd(50,W-50),y:rnd(f.region.y0,f.region.y1)};tgt=f.rt;want=f.base*1.5;mode='region'}
+      let best=null,bd=240;for(const p of pellets){if(p.born>now)continue;const d=Math.hypot(p.x-hd.x,p.y-hd.y);if(d<bd){bd=d;best=p}}
+      if(best){tgt=best;want=lerp(42,54,f.cur);force=55;maxTurn=1.8;arrive=40;mode='food';if(bd<7*s+2){best.gone=1;eat(f,best)}}
+      else if(lure&&f.cur>.35){tgt={x:lure.x+Math.sin(now*.4+f.n1)*30,y:lure.y+Math.sin(now*.33+f.n2)*20};want=36;force=40;arrive=50;mode='lure'}
+      else if(f.follow&&now>f.follow.t0&&now<f.follow.t1){dir=[f.follow.dx,f.follow.dy];want=f.base*1.8;force=60;maxTurn=1.6;mode='ride'}
+      else if(f.region&&now>f.region.t0&&now<f.region.t1){if(!f.rt||Math.hypot(f.rt.x-hd.x,f.rt.y-hd.y)<25||f.rt.y<f.region.y0-1||f.rt.y>f.region.y1+1)f.rt={x:rnd(60,W-60),y:rnd(f.region.y0,f.region.y1)};tgt=f.rt;want=f.base*1.5;force=45;arrive=30;mode='region'}
     }}
   if(f.follow&&now>f.follow.t1)f.follow=null;if(f.region&&now>f.region.t1)f.region=null;
-  if(tgt){k=Math.hypot(tgt.x-hd.x,tgt.y-hd.y)||1;vx+=(tgt.x-hd.x)/k*2.2;vy+=(tgt.y-hd.y)/k*2.2}
-  // keep inside the pond
-  const m=34;if(mode!=='hide'){if(hd.x<m)vx+=(m-hd.x)/m*3;if(hd.x>W-m)vx-=(hd.x-W+m)/m*3;if(hd.y<m)vy+=(m-hd.y)/m*3;if(hd.y>H-m)vy-=(hd.y-H+m)/m*3}
-  // give each other room
-  for(const o of fish){if(o===f)continue;const p=o.seg[0],d=Math.hypot(p.x-hd.x,p.y-hd.y);if(d<22&&d>0){vx+=(hd.x-p.x)/d*.8;vy+=(hd.y-p.y)/d*.8}}
-  f.h+=clamp(angDiff(Math.atan2(vy,vx),f.h),-turn*dt,turn*dt);
-  f.sp=lerp(f.sp,want,dt*(mode==='flee'?6:1.5));
-  f.phase+=dt*(3+f.sp*.12);
-  const mh=f.h+Math.sin(f.phase)*.22;
-  hd.x+=Math.cos(mh)*f.sp*dt;hd.y+=Math.sin(mh)*f.sp*dt;
-  hd.x=clamp(hd.x,4,W-4);hd.y=clamp(hd.y,4,H-4);
-  const Ls=f.len*s/(N-1);
-  for(let i=1;i<N;i++){const a=f.seg[i-1],b=f.seg[i];const dx=a.x-b.x,dy=a.y-b.y,d=Math.hypot(dx,dy)||1;if(d>Ls){b.x=a.x-dx/d*Ls;b.y=a.y-dy/d*Ls}}
+  if(tgt){const dx=tgt.x-hd.x,dy=tgt.y-hd.y,d=Math.hypot(dx,dy)||1;dir=[dx/d,dy/d];
+    if(d<arrive)want*=Math.max(mode==='hide'?.04:.15,d/arrive); // slow down near the target instead of circling it
+    if(mode!=='flee'&&mode!=='ride')f.wh=Math.atan2(dir[1],dir[0])}
+  // look ahead and turn away from the walls early
+  const ax=hd.x+f.vx*1.2,ay=hd.y+f.vy*1.2,m=42;
+  if(mode!=='hide'&&(ax<m||ax>W-m||ay<m||ay>H-m)){const cx=W/2-hd.x,cy=H/2-hd.y,k=Math.hypot(cx,cy)||1;dir=[dir[0]*.3+cx/k,dir[1]*.3+cy/k];f.wh=Math.atan2(dir[1],dir[0])}
+  // room between koi
+  for(const o of fish){if(o===f)continue;const p=o.seg[0],d=Math.hypot(p.x-hd.x,p.y-hd.y);if(d<26&&d>0){dir=[dir[0]+(hd.x-p.x)/d*.5,dir[1]+(hd.y-p.y)/d*.5]}}
+  // a koi always swims the way it faces: turn the facing gently, then go forward.
+  // slow koi turn slowly, so they drift to a stop instead of spinning on the spot
+  const want_h=Math.atan2(dir[1],dir[0]),turnK=clamp(f.sp/18,.12,1);
+  f.h+=clamp(angDiff(want_h,f.h),-maxTurn*turnK*dt,maxTurn*turnK*dt);
+  const sp=f.sp+clamp(want-f.sp,-force*dt,force*dt);f.sp=Math.max(0,sp);
+  f.vx=Math.cos(f.h)*f.sp;f.vy=Math.sin(f.h)*f.sp;
+  hd.x=clamp(hd.x+f.vx*dt,4,W-4);hd.y=clamp(hd.y+f.vy*dt,4,H-4);
+  f.phase+=dt*(1.8+f.sp*.09);
+  // the body follows the head like a chain, and no joint can bend more than a little
+  const Ls=f.len*s/(N-1),MB=.2;
+  for(let i=1;i<N;i++){const a=f.seg[i-1],b=f.seg[i];
+    const fwd=i===1?f.h:Math.atan2(f.seg[i-2].y-a.y,f.seg[i-2].x-a.x);
+    let back=Math.atan2(b.y-a.y,b.x-a.x);const ideal=fwd+Math.PI;back=ideal+clamp(angDiff(back,ideal),-MB,MB);
+    b.x=a.x+Math.cos(back)*Ls;b.y=a.y+Math.sin(back)*Ls}
   f.mode=mode;
 }
 function eat(f,p){
@@ -334,8 +342,11 @@ function newKoi(){
 /* ---------- drawing ---------- */
 function spine(f){
   const s=sizeOf(f),wmax=f.len*s*.115,P=[];
-  for(let i=0;i<N;i++){const a=f.seg[Math.max(0,i-1)],b=f.seg[Math.min(N-1,i+1)];let fx=a.x-b.x,fy=a.y-b.y;const l=Math.hypot(fx,fy)||1;fx/=l;fy/=l;
-    P.push({x:f.seg[i].x,y:f.seg[i].y,fx,fy,nx:-fy,ny:fx,w:WPROF[i]*wmax})}
+  const amp=f.len*s*(.025+.05*Math.min(1,f.sp/40));
+  const Q=f.seg.map((p,i)=>{const a=f.seg[Math.max(0,i-1)],b=f.seg[Math.min(N-1,i+1)];let fx=a.x-b.x,fy=a.y-b.y;const l=Math.hypot(fx,fy)||1;fx/=l;fy/=l;
+    const u=i/(N-1),off=amp*Math.pow(u,1.4)*Math.sin(f.phase-u*4.2);return{x:p.x-fy*off,y:p.y+fx*off}});
+  for(let i=0;i<N;i++){const a=Q[Math.max(0,i-1)],b=Q[Math.min(N-1,i+1)];let fx=a.x-b.x,fy=a.y-b.y;const l=Math.hypot(fx,fy)||1;fx/=l;fy/=l;
+    P.push({x:Q[i].x,y:Q[i].y,fx,fy,nx:-fy,ny:fx,w:WPROF[i]*wmax})}
   return P;
 }
 function at(P,t){const i=clamp(Math.floor(t),0,N-2),u=clamp(t-i,0,1),a=P[i],b=P[i+1];return{x:lerp(a.x,b.x,u),y:lerp(a.y,b.y,u),nx:lerp(a.nx,b.nx,u),ny:lerp(a.ny,b.ny,u),w:lerp(a.w,b.w,u)}}
@@ -359,7 +370,7 @@ function fins(g,f,P){
   const s=sizeOf(f),c=f.v.fin,q=P[3],flap=Math.sin(f.phase*.5)*.25;
   for(const side of[1,-1]){const ang=Math.atan2(q.fy,q.fx)+side*(Math.PI*.72+flap),bx=q.x+q.nx*side*q.w*.8,by=q.y+q.ny*side*q.w*.8;
     g.poly(petal(bx+Math.cos(ang)*f.len*s*.08,by+Math.sin(ang)*f.len*s*.08,ang,f.len*s*.1,f.len*s*.045)).fill({color:c,alpha:.55})}
-  const t=P[N-1],back=Math.atan2(-t.fy,-t.fx)+Math.sin(f.phase-1.2)*.38,TL=f.len*s*.27;
+  const t=P[N-1],back=Math.atan2(-t.fy,-t.fx)+Math.sin(f.phase-4.6)*.3,TL=f.len*s*.27;
   const tip=(da,l)=>[t.x+Math.cos(back+da)*l,t.y+Math.sin(back+da)*l];
   const[a1,a2]=tip(.5,TL),[b1,b2]=tip(-.5,TL),[n1,n2]=tip(0,TL*.55),[c1,c2]=tip(.3,TL*.75),[d1,d2]=tip(-.3,TL*.75);
   g.poly([t.x,t.y,c1,c2,a1,a2,n1,n2,b1,b2,d1,d2]).fill({color:c,alpha:.6});
