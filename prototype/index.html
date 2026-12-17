@@ -292,9 +292,11 @@ function moveFish(f,dt,night){
   // smooth wandering: the heading drifts on slow waves, never jitters
   f.wh+=(Math.sin(now*.31+f.n1)*.5+Math.sin(now*.13+f.n2)*.5)*dt*.6;
   dir=[Math.cos(f.wh),Math.sin(f.wh)];
-  if(f.hide&&now<f.hide.t1){const p=f.hide.pad;tgt={x:p.x,y:p.y};want=90;force=90;maxTurn=2.6;arrive=p.r*1.2;mode='hide'}
-  else{f.hide=null;
-    if(f.flee&&now<f.flee.t1){const k=Math.hypot(hd.x-f.flee.x,hd.y-f.flee.y)||1;dir=[(hd.x-f.flee.x)/k,(hd.y-f.flee.y)/k];want=115;force=150;maxTurn=3.2;mode='flee'}
+  if(f.hide&&now<f.hide.t1){const p=f.hide.pad;mode='hide';force=90;maxTurn=2.6;
+    if(Math.hypot(p.x-hd.x,p.y-hd.y)<p.r*.6){f.hidden=true}
+    if(f.hidden){dir=[Math.cos(f.h),Math.sin(f.h)];want=3}else{tgt={x:p.x,y:p.y};want=90;arrive=p.r*1.2}}
+  else{f.hide=null;f.hidden=false;
+    if(f.flee&&now<f.flee.t1){const k=Math.hypot(hd.x-f.flee.x,hd.y-f.flee.y)||1;dir=[(hd.x-f.flee.x)/k,(hd.y-f.flee.y)/k];want=105;force=150;maxTurn=2;mode='flee'}
     else{f.flee=null;
       let best=null,bd=240;for(const p of pellets){if(p.born>now)continue;const d=Math.hypot(p.x-hd.x,p.y-hd.y);if(d<bd){bd=d;best=p}}
       if(best){tgt=best;want=lerp(42,54,f.cur);force=55;maxTurn=1.8;arrive=40;mode='food';if(bd<7*s+2){best.gone=1;eat(f,best)}}
