@@ -1,0 +1,443 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Koi pond</title>
+<meta name="claude:search" content="A tiny digital koi pond in a desk screen: koi swim, eat, grow and react to hand gestures like swipes, hovering and quick waves. Buttons, arrow keys or the mouse stand in for a gesture sensor. Day and night, seasons and rain change the pond. Like a virtual pet aquarium or a Tamagotchi pond.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Zen+Maru+Gothic:wght@500;700;900&display=swap">
+<style>
+:root{color-scheme:dark;--bg:#0d1a18;--panel:#14262a;--line:#24403f;--ink:#f3eee4;--mute:#a6b8b2;--koi:#ef5b3a;--gold:#f0b12e}
+:root[data-theme=light]{color-scheme:light;--bg:#eef3ef;--panel:#fff;--line:#d5e1dc;--ink:#10201d;--mute:#4f6661}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Zen Maru Gothic",system-ui,sans-serif;overflow-x:clip}
+button,select{font:inherit;color:inherit}
+:focus-visible{outline:3px solid var(--koi);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.wrap{max-width:1240px;margin:auto;padding:20px max(16px,3vw) 40px;display:grid;grid-template-columns:minmax(0,1.7fr) minmax(280px,1fr);gap:24px;align-items:start}
+@media(max-width:920px){.wrap{grid-template-columns:1fr}}
+h1{font-size:clamp(32px,4.5vw,48px);line-height:1.05;font-weight:900;margin:0}
+.lede{margin:6px 0 18px;color:var(--mute)}
+.device{background:#1b1d1f;border-radius:26px;padding:22px 22px 26px;box-shadow:0 20px 60px rgb(0 0 0/.35),inset 0 0 0 2px #2b2e31;position:relative}
+.sensor{position:absolute;top:7px;left:50%;transform:translateX(-50%);width:34px;height:9px;border-radius:5px;background:#090a0b;box-shadow:inset 0 0 0 1px #34383b}
+.sensor i{position:absolute;top:2px;left:6px;width:5px;height:5px;border-radius:50%;background:#5a1d1d;transition:background .2s}
+.sensor i.on{background:#ff6b5b;box-shadow:0 0 8px #ff6b5b}
+#pond{aspect-ratio:3/2;border-radius:8px;overflow:hidden;background:#0e3b43;touch-action:none;cursor:grab}
+#pond canvas{display:block;width:100%;height:100%}
+.log{margin:12px 0 0;min-height:1.6em;color:var(--mute);font-size:15px}
+.log b{color:var(--ink);font-weight:700}
+.small{font-size:13px;color:var(--mute);margin:4px 0 0}
+</style>
+<main class="wrap">
+<section>
+  <h1>Koi pond</h1>
+  <p class="lede">A pond that lives on your desk. Wave over the sensor and the koi react. Feed them and they grow.</p>
+  <div class="device">
+    <div class="sensor" title="Gesture sensor"><i id="led"></i></div>
+    <div id="pond" aria-label="Koi pond. Drag to swipe, press and hold to feed, tap to splash."></div>
+  </div>
+  <p class="log" id="log">Loading the pond…</p>
+  <p class="small">Prototype: drag on the pond to swipe, press and hold still for 2 s to feed, tap to splash. The real sensor only senses swipe direction and how close your hand is, so this does the same.</p>
+</section>
+
+<style>
+.side{display:grid;gap:18px}
+.card{background:var(--panel);border:1.5px solid var(--line);border-radius:16px;padding:16px}
+.card h2{font-size:20px;font-weight:900;margin:0 0 10px;line-height:1.1}
+.pad{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.pad button,.btn{min-height:48px;border-radius:12px;border:1.5px solid var(--line);background:transparent;cursor:pointer;padding:4px 8px;font-weight:700;line-height:1.15}
+.pad button:hover,.btn:hover{border-color:var(--koi)}
+.pad button small{display:block;font-weight:500;font-size:13px;color:var(--mute)}
+.pad .wide{grid-column:span 3}.pad .two{grid-column:span 2}
+.pad .arrow{font-size:22px}
+.feed{background:var(--koi)!important;border-color:var(--koi)!important;color:#fff}
+.feed small{color:#ffe3dc!important}
+.row{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:10px}
+label.f{display:grid;gap:4px;font-size:14px;font-weight:700}
+select{min-height:44px;border-radius:10px;border:1.5px solid var(--line);background:var(--bg);padding:6px 10px;font-size:16px}
+.chk{display:flex;gap:10px;align-items:center;min-height:44px;font-weight:700;font-size:15px}
+.chk input{width:22px;height:22px;accent-color:var(--koi)}
+.fish{list-style:none;margin:0;padding:0;display:grid;gap:6px}
+.fish li{display:grid;grid-template-columns:22px minmax(0,1fr) auto;gap:10px;align-items:center;font-size:15px}
+.fish i{width:22px;height:14px;border-radius:50% 40% 40% 50%;display:block;border:1px solid rgb(0 0 0/.25)}
+.fish span{color:var(--mute);font-size:13px}
+.tag{font-size:12px;font-weight:700;border-radius:99px;padding:0 8px;margin-left:6px;background:var(--gold);color:#2b1d00}
+.tag.leg{background:#cfe6ff;color:#0b2745}
+.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-bottom:12px}
+.stats b{display:block;font-size:28px;font-weight:900;line-height:1}
+.stats span{font-size:13px;color:var(--mute)}
+.meter{height:8px;border-radius:9px;background:var(--line);overflow:hidden;margin:4px 0 12px}.meter i{display:block;height:100%;background:var(--koi);transition:width .3s}
+.toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:var(--ink);color:var(--bg);font-weight:700;border-radius:14px;padding:12px 18px;z-index:9;max-width:calc(100% - 32px)}
+</style>
+<aside class="side">
+  <div class="card">
+    <h2>Gestures</h2>
+    <div class="pad" role="group" aria-label="Sensor gestures">
+      <span></span><button class="arrow" data-g="up" aria-label="Swipe up">↑<small>swipe</small></button><span></span>
+      <button class="arrow" data-g="left" aria-label="Swipe left">←<small>swipe</small></button>
+      <button class="arrow" data-g="down" aria-label="Swipe down">↓<small>swipe</small></button>
+      <button class="arrow" data-g="right" aria-label="Swipe right">→<small>swipe</small></button>
+      <button class="wide feed" data-g="feed">Hold hand near<small>2 s, drops food · F</small></button>
+      <button data-g="splash">Dip in<small>splash · S</small></button>
+      <button data-g="slow">Slow wave<small>koi get curious</small></button>
+      <button data-g="rapid">Rapid swipes<small>koi hide</small></button>
+    </div>
+  </div>
+  <div class="card">
+    <h2>Scene</h2>
+    <div class="row">
+      <label class="f" for="time">Time<select id="time"><option value="auto">Real time</option><option value="day">Day</option><option value="dusk">Dusk</option><option value="night">Night</option></select></label>
+      <label class="f" for="season">Season<select id="season"><option value="auto">Today’s</option><option value="spring">Spring</option><option value="summer">Summer</option><option value="autumn">Autumn</option><option value="winter">Winter</option></select></label>
+    </div>
+    <label class="chk" for="rain"><input type="checkbox" id="rain">Raining</label>
+  </div>
+  <div class="card">
+    <h2>Your koi</h2>
+    <div class="stats"><div><b id="s-n">–</b><span>koi</span></div><div><b id="s-e">–</b><span>pellets eaten</span></div><div><b id="s-d">–</b><span>days together</span></div></div>
+    <span class="small" id="s-next"></span>
+    <div class="meter"><i id="s-m" style="width:0"></i></div>
+    <ul class="fish" id="fish"></ul>
+    <p class="small">Saved in this browser. <button class="btn" id="reset" style="min-height:36px;padding:0 12px;margin-left:6px">Start over</button></p>
+  </div>
+</aside>
+</main>
+<div class="toast" id="toast" role="status" hidden></div>
+
+<script src="https://cdn.jsdelivr.net/npm/pixi.js@8.22.0/dist/pixi.min.js"></script>
+<script>
+{
+const W=480,H=320,TAU=Math.PI*2;
+const $=i=>document.getElementById(i);
+const clamp=(v,a,b)=>v<a?a:v>b?b:v,lerp=(a,b,t)=>a+(b-a)*t;
+const rnd=(a=1,b)=>b===undefined?Math.random()*a:a+Math.random()*(b-a);
+function rng(seed){let a=seed>>>0;return()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+const angDiff=(a,b)=>{let d=a-b;while(d>Math.PI)d-=TAU;while(d<-Math.PI)d+=TAU;return d};
+
+/* ---------- varieties: every koi is drawn by code ---------- */
+const RED=0xe2412a,WHITE=0xf6f1e7,BLACK=0x1d1b1f;
+const V={
+ kohaku:{name:'Kohaku',rar:0,base:WHITE,fin:0xffffff,make:r=>blots(r,RED,2+(r()*2|0),.6,.95)},
+ sanke:{name:'Sanke',rar:0,base:WHITE,fin:0xffffff,make:r=>[...blots(r,RED,2,.55,.9),...blots(r,BLACK,3+(r()*3|0),.15,.3,.18)]},
+ showa:{name:'Showa',rar:0,base:BLACK,fin:0x3a3236,make:r=>[...blots(r,RED,2+(r()*2|0),.5,.9),...blots(r,WHITE,2,.35,.6,.3)]},
+ chagoi:{name:'Chagoi',rar:0,base:0xa8733f,fin:0xc99a63,make:()=>[]},
+ yamabuki:{name:'Yamabuki',rar:0,base:0xf0b12e,fin:0xffd36b,metal:1,make:()=>[]},
+ asagi:{name:'Asagi',rar:1,base:0x6f8ea6,fin:0xe7704f,make:()=>[{i0:2,i1:13,c:.86,hw:.16,col:0xe7704f},{i0:2,i1:13,c:-.86,hw:.16,col:0xe7704f},{i0:0,i1:2.2,c:0,hw:.8,col:0xc9d6df}]},
+ tancho:{name:'Tancho',rar:1,base:WHITE,fin:0xffffff,make:()=>[{i0:.4,i1:2.4,c:0,hw:.75,col:RED}]},
+ platinum:{name:'Platinum Ogon',rar:2,base:0xe9eef2,fin:0xf7fafc,metal:1,make:()=>[]}
+};
+function blots(r,col,n,h0,h1,maxSpan=.35){const out=[];for(let k=0;k<n;k++){const span=1.5+r()*maxSpan*14,i0=r()*(12-span);out.push({i0,i1:i0+span,c:(r()-.5)*.7,hw:lerp(h0,h1,r()),col})}return out}
+const NAMES=['Mochi','Yuzu','Kumo','Hana','Sora','Tofu','Miso','Kiko','Natsu','Ume','Rin','Momo','Kai','Suki','Taro','Nori','Hoshi','Koko'];
+
+/* ---------- saved state ---------- */
+const KEY='koi-pond-v1';
+let S=null;
+function fresh(){return{adopted:Date.now(),eaten:0,fish:['kohaku','sanke','showa','yamabuki'].map((v,i)=>({id:i+1,v,seed:(Math.random()*1e9)|0,name:NAMES[i*3%NAMES.length],growth:0})),set:{time:'auto',season:'auto',rain:false}}}
+try{S=JSON.parse(localStorage.getItem(KEY)||'null')}catch(e){}
+if(!S||!Array.isArray(S.fish))S=fresh();
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
+
+/* ---------- pond objects ---------- */
+const N=16; // spine points
+const WPROF=[.62,.86,.97,1,.99,.95,.89,.82,.74,.65,.55,.45,.36,.27,.19,.13];
+const fish=[];
+function spawnFish(rec,x,y){
+  const r=rng(rec.seed),v=V[rec.v];
+  const f={rec,v,spots:v.make(r),len:lerp(62,76,r()),h:rnd(TAU),phase:rnd(TAU),sp:0,base:lerp(22,34,r()),cur:lerp(.3,1,r()),shy:lerp(.3,1,r()),wa:0,seg:[],mode:'wander',t:0,target:null,follow:null,region:null,flee:null,hide:null,rest:0};
+  x=x??rnd(80,W-80);y=y??rnd(70,H-70);
+  for(let i=0;i<N;i++)f.seg.push({x:x-Math.cos(f.h)*i*3,y:y-Math.sin(f.h)*i*3});
+  fish.push(f);return f;
+}
+S.fish.forEach(r=>spawnFish(r));
+const sizeOf=f=>.78+Math.min(.55,f.rec.growth);
+
+const pads=[{x:72,y:68,r:30,a:.6},{x:404,y:250,r:34,a:2.4},{x:392,y:58,r:22,a:4},{x:110,y:262,r:24,a:1.2}];
+let ripples=[],waves=[],pellets=[],floaters=[],drops=[],flies=[],sparks=[];
+let lure=null,hold=null,now=0;
+for(let i=0;i<14;i++)flies.push({x:rnd(W),y:rnd(H),a:rnd(TAU),ph:rnd(TAU)});
+
+/* ---------- time and season ---------- */
+function dayAmount(){
+  const m=S.set.time;if(m==='day')return 1;if(m==='night')return 0;if(m==='dusk')return .45;
+  const d=new Date(),h=d.getHours()+d.getMinutes()/60;
+  if(h>=7&&h<17)return 1;if(h>=17&&h<19.5)return 1-(h-17)/2.5;if(h>=5&&h<7)return(h-5)/2;return 0;
+}
+function season(){if(S.set.season!=='auto')return S.set.season;const m=new Date().getMonth();return m<2||m===11?'winter':m<5?'spring':m<8?'summer':'autumn'}
+
+/* ---------- PixiJS setup (vector shapes only, so it ports to a microcontroller) ---------- */
+const app=new PIXI.Application();
+const L={};
+(async()=>{
+  await app.init({width:W,height:H,antialias:true,background:0x0e3b43,resolution:Math.min(3,(window.devicePixelRatio||1)*2),autoDensity:true});
+  $('pond').appendChild(app.canvas);
+  for(const k of['bed','light','shadow','koi','fx','surface','dark','glow','ui'])L[k]=app.stage.addChild(new PIXI.Graphics());
+  L.light.blendMode='add';L.glow.blendMode='add';
+  drawBed();fit();new ResizeObserver(fit).observe($('pond'));
+  app.ticker.add(tk=>step(Math.min(.05,tk.deltaMS/1000)));
+  log('The koi are exploring. Try a swipe.');renderSide();
+})();
+function fit(){const w=$('pond').clientWidth;if(!w||!app.renderer)return;app.renderer.resize(w,w*H/W);app.stage.scale.set(w/W)}
+
+let bedSeason='';
+function drawBed(){
+  const g=L.bed,r=rng(7);g.clear();
+  g.rect(0,0,W,H).fill(0x0f4049);
+  for(let i=0;i<7;i++)g.circle(rnd(W),rnd(H),rnd(60,120)).fill({color:0x125058,alpha:.5});
+  for(let i=0;i<60;i++){const x=r()*W,y=r()*H,s=lerp(4,13,r());g.ellipse(x,y,s,s*lerp(.6,.9,r())).fill({color:[0x0b3036,0x16525a,0x0d3a40][i%3],alpha:.75})}
+  for(let i=0;i<300;i++)g.circle(r()*W,r()*H,.7).fill({color:0x6fb3a6,alpha:.18});
+  g.rect(0,0,W,H).stroke({width:18,color:0x0a2a30,alpha:.55});
+  bedSeason=season();
+}
+
+/* ---------- gestures: what the firmware would do with sensor events ---------- */
+let swipes=[];
+const DIRS={left:[-1,0],right:[1,0],up:[0,-1],down:[0,1]};
+function led(){const l=$('led');l.classList.add('on');clearTimeout(led.t);led.t=setTimeout(()=>l.classList.remove('on'),220)}
+function gesture(g){
+  led();
+  if(DIRS[g])return swipe(g);
+  if(g==='feed')return startHold(true);
+  if(g==='splash')return splash();
+  if(g==='slow'){let k=0;const seq=['left','right','left'];const go=()=>{swipe(seq[k++]);if(k<seq.length)setTimeout(go,800)};return go()}
+  if(g==='rapid'){let k=0;const go=()=>{swipe(k%2?'right':'left');if(++k<5)setTimeout(go,180)};return go()}
+}
+function swipe(dir){
+  led();const t=now;swipes=swipes.filter(s=>t-s.t<2.6);swipes.push({dir,t});
+  const recent=swipes.filter(s=>t-s.t<1.5);
+  if(recent.length>=4){swipes=[];return scare()}
+  const h=swipes.filter(s=>s.dir==='left'||s.dir==='right');
+  if(h.length>=3){const [a,b,c]=h.slice(-3),g1=b.t-a.t,g2=c.t-b.t;
+    if(a.dir!==b.dir&&b.dir!==c.dir&&g1>.45&&g2>.45&&g1<2.2&&g2<2.2){swipes=[];return curious(c.dir)}}
+  if(lure&&(dir==='left'||dir==='right')){lure.tx=dir==='left'?150:330;lure.until=now+5;return log('<b>Sensor: swipe '+dir+'</b> · the curious koi follow your hand')}
+  wave(dir);
+}
+function wave(dir){
+  const [dx,dy]=DIRS[dir],sp=180;
+  waves.push({dx,dy,pos:dx?(dx<0?W+10:-10):(dy<0?H+10:-10),sp,life:1});
+  for(const f of fish){const p=f.seg[0];const dist=dx?(dx<0?W-p.x:p.x):(dy<0?H-p.y:p.y);const t0=now+dist/sp;
+    if(dx)f.follow={dx,dy,t0,t1:t0+2.4};else f.region={y0:dy<0?30:H-110,y1:dy<0?110:H-30,t0,t1:t0+5}}
+  log(`<b>Sensor: swipe ${dir}</b> · a ripple rolls ${dir}${dx?' and the koi ride it':', koi head to the '+(dy<0?'top':'bottom')}`);
+}
+function startHold(auto){if(hold)return;hold={t0:now,auto};led()}
+function endHold(){if(hold&&!hold.auto)hold=null}
+function feed(){
+  const cx=rnd(170,310),cy=rnd(120,200);
+  for(let i=0;i<6;i++){const x=cx+rnd(-34,34),y=cy+rnd(-22,22);pellets.push({x,y,vx:rnd(-3,3),vy:rnd(-3,3),born:now+i*.08});setTimeout(()=>ripple(x,y,10,.5),i*80)}
+  log('<b>Sensor: hand held near</b> · food drops in and the koi come to eat');
+}
+function splash(){
+  const x=rnd(190,290),y=rnd(130,190);led();
+  ripple(x,y,70,1,2.4);ripple(x,y,40,.8,2.4);
+  for(let i=0;i<16;i++){const a=rnd(TAU),s=rnd(30,90);sparks.push({x,y,vx:Math.cos(a)*s,vy:Math.sin(a)*s,life:1})}
+  for(const f of fish){const p=f.seg[0];if(Math.hypot(p.x-x,p.y-y)<150)f.flee={x,y,t1:now+1.2+f.shy*.6}}
+  log('<b>Sensor: hand dipped in and out</b> · splash! Nearby koi dart away');
+}
+function scare(){
+  for(let i=0;i<3;i++){const x=rnd(100,380),y=rnd(80,240);ripple(x,y,110,1,2.2);ripple(x,y,70,.8,2.2)}
+  for(const f of fish){const p=f.seg[0];let best=pads[0],bd=1e9;for(const pd of pads){const d=Math.hypot(pd.x-p.x,pd.y-p.y);if(d<bd){bd=d;best=pd}}f.hide={pad:best,t1:now+5+f.shy*3,a:rnd(TAU)};f.follow=f.region=null}
+  lure=null;log('<b>Sensor: rapid swipes</b> · big waves! The koi hide under the lily pads');
+}
+function curious(dir){lure={x:dir==='left'?150:330,y:rnd(130,190),tx:dir==='left'?150:330,until:now+6};log('<b>Sensor: slow back-and-forth</b> · the koi get curious and follow your hand')}
+function ripple(x,y,max,a=.8,sp=1.6){ripples.push({x,y,r:2,max,a,sp:max*sp/2})}
+
+/* ---------- pointer and keys stand in for the sensor ---------- */
+let pd=null;
+$('pond').addEventListener('pointerdown',e=>{$('pond').setPointerCapture(e.pointerId);pd={x:e.clientX,y:e.clientY,t:performance.now(),moved:false};pd.timer=setTimeout(()=>{if(pd&&!pd.moved)startHold(false)},250)});
+$('pond').addEventListener('pointermove',e=>{if(!pd)return;if(Math.hypot(e.clientX-pd.x,e.clientY-pd.y)>12){pd.moved=true;if(hold&&!hold.auto)hold=null}});
+const up=e=>{if(!pd)return;clearTimeout(pd.timer);const dx=e.clientX-pd.x,dy=e.clientY-pd.y,dt=performance.now()-pd.t;
+  if(Math.hypot(dx,dy)>25)swipe(Math.abs(dx)>Math.abs(dy)?(dx<0?'left':'right'):(dy<0?'up':'down'));else if(dt<260)splash();
+  endHold();pd=null};
+$('pond').addEventListener('pointerup',up);$('pond').addEventListener('pointercancel',()=>{if(pd)clearTimeout(pd.timer);endHold();pd=null});
+document.querySelector('.pad').addEventListener('click',e=>{const b=e.target.closest('button');if(b)gesture(b.dataset.g)});
+const KEYS={ArrowLeft:'left',ArrowRight:'right',ArrowUp:'up',ArrowDown:'down'};
+addEventListener('keydown',e=>{if(e.target.tagName==='SELECT'||e.repeat)return;
+  if(KEYS[e.key]){e.preventDefault();swipe(KEYS[e.key])}else if(e.key==='f'||e.key==='F')startHold(false);else if(e.key==='s'||e.key==='S')splash()});
+addEventListener('keyup',e=>{if(e.key==='f'||e.key==='F')endHold()});
+
+/* ---------- simulation ---------- */
+function step(dt){
+  now+=dt;const day=dayAmount(),night=1-day,sea=season();
+  if(sea!==bedSeason)drawBed();
+  if(hold&&now-hold.t0>=2){hold=null;feed()}
+  if(lure){lure.x=lerp(lure.x,lure.tx,dt*2);if(now>lure.until)lure=null}
+
+  for(const f of fish)moveFish(f,dt,night);
+  pellets=pellets.filter(p=>!p.gone&&now-p.born<40);
+  for(const p of pellets){p.x+=p.vx*dt;p.y+=p.vy*dt;p.vx*=.99;p.vy*=.99}
+  for(const r of ripples)r.r+=r.sp*dt;ripples=ripples.filter(r=>r.r<r.max);
+  for(const w of waves){w.pos+=(w.dx||w.dy)*w.sp*dt;w.life-=dt*.45}waves=waves.filter(w=>w.life>0);
+  for(const s of sparks){s.x+=s.vx*dt;s.y+=s.vy*dt;s.life-=dt*2}sparks=sparks.filter(s=>s.life>0);
+
+  // weather and seasons
+  if(S.set.rain&&Math.random()<dt*14)ripple(rnd(W),rnd(H),rnd(10,22),.6,1.3);
+  if(sea==='winter'&&Math.random()<dt*5)drops.push({x:rnd(W),y:rnd(H),t:0});
+  if((sea==='spring'||sea==='autumn')&&Math.random()<dt*.9&&floaters.length<26)floaters.push({x:rnd(W),y:rnd(H),a:rnd(TAU),va:rnd(-.4,.4),vx:rnd(-4,4)+4,vy:rnd(-2,2),k:sea,c:sea==='spring'?[0xffc4d6,0xffd9e4,0xf7a8c2][rnd(3)|0]:[0xd9622b,0xe8a33a,0xb8432a][rnd(3)|0],life:rnd(18,30),age:0});
+  for(const d of drops){d.t+=dt;if(d.t>1.2&&!d.done){d.done=1;ripple(d.x,d.y,9,.5,1.2)}}drops=drops.filter(d=>d.t<1.3);
+  for(const p of floaters){p.age+=dt;p.x+=p.vx*dt;p.y+=p.vy*dt;p.a+=p.va*dt;for(const r of ripples){const d=Math.hypot(p.x-r.x,p.y-r.y);if(Math.abs(d-r.r)<6&&d>1){p.x+=(p.x-r.x)/d*.6;p.y+=(p.y-r.y)/d*.6}}
+    for(const w of waves){const along=w.dx?p.x:p.y;if(Math.abs(along-w.pos)<10){p.x+=w.dx*.8;p.y+=w.dy*.8}}}
+  floaters=floaters.filter(p=>p.age<p.life&&p.x>-20&&p.x<W+20&&p.y>-20&&p.y<H+20);
+  for(const f of flies){f.a+=rnd(-1,1)*dt*2;f.x=(f.x+Math.cos(f.a)*12*dt+W)%W;f.y=(f.y+Math.sin(f.a)*12*dt+H)%H;f.ph+=dt*rnd(1.5,3)}
+  draw(day,night,sea);
+}
+
+function moveFish(f,dt,night){
+  const s=sizeOf(f),hd=f.seg[0];let vx=Math.cos(f.h),vy=Math.sin(f.h),want=f.base*(1-night*.45),turn=2.2,k;
+  // wander
+  f.wa=clamp(f.wa+rnd(-1,1)*dt*1.6,-.9,.9);vx+=Math.cos(f.h+f.wa)*.7;vy+=Math.sin(f.h+f.wa)*.7;
+  // what it wants right now
+  let tgt=null,mode='wander';
+  if(f.hide&&now<f.hide.t1){f.hide.a+=dt*.5;const p=f.hide.pad;tgt={x:p.x+Math.cos(f.hide.a)*p.r*.35,y:p.y+Math.sin(f.hide.a)*p.r*.35};mode='hide';
+    const d=Math.hypot(p.x-hd.x,p.y-hd.y);want=d>p.r?95:12;turn=4}
+  else{f.hide=null;
+    if(f.flee&&now<f.flee.t1){k=Math.hypot(hd.x-f.flee.x,hd.y-f.flee.y)||1;vx+=(hd.x-f.flee.x)/k*4;vy+=(hd.y-f.flee.y)/k*4;want=120;turn=5;mode='flee'}
+    else{f.flee=null;
+      let best=null,bd=230;for(const p of pellets){if(p.born>now)continue;const d=Math.hypot(p.x-hd.x,p.y-hd.y);if(d<bd){bd=d;best=p}}
+      if(best){tgt=best;want=lerp(48,60,f.cur);mode='food';if(bd<5*s+2){best.gone=1;eat(f,best)}}
+      else if(lure&&f.cur>.35){tgt={x:lure.x+Math.cos(f.phase*.2)*26,y:lure.y+Math.sin(f.phase*.23)*18};want=40;mode='lure'}
+      else if(f.follow&&now>f.follow.t0&&now<f.follow.t1){vx+=f.follow.dx*2.6;vy+=f.follow.dy*2.6;want=f.base*1.9;mode='ride'}
+      else if(f.region&&now>f.region.t0&&now<f.region.t1){if(!f.rt||Math.hypot(f.rt.x-hd.x,f.rt.y-hd.y)<12||f.rt.y<f.region.y0-1||f.rt.y>f.region.y1+1)f.rt={x:rnd(50,W-50),y:rnd(f.region.y0,f.region.y1)};tgt=f.rt;want=f.base*1.5;mode='region'}
+    }}
+  if(f.follow&&now>f.follow.t1)f.follow=null;if(f.region&&now>f.region.t1)f.region=null;
+  if(tgt){k=Math.hypot(tgt.x-hd.x,tgt.y-hd.y)||1;vx+=(tgt.x-hd.x)/k*2.2;vy+=(tgt.y-hd.y)/k*2.2}
+  // keep inside the pond
+  const m=34;if(mode!=='hide'){if(hd.x<m)vx+=(m-hd.x)/m*3;if(hd.x>W-m)vx-=(hd.x-W+m)/m*3;if(hd.y<m)vy+=(m-hd.y)/m*3;if(hd.y>H-m)vy-=(hd.y-H+m)/m*3}
+  // give each other room
+  for(const o of fish){if(o===f)continue;const p=o.seg[0],d=Math.hypot(p.x-hd.x,p.y-hd.y);if(d<22&&d>0){vx+=(hd.x-p.x)/d*.8;vy+=(hd.y-p.y)/d*.8}}
+  f.h+=clamp(angDiff(Math.atan2(vy,vx),f.h),-turn*dt,turn*dt);
+  f.sp=lerp(f.sp,want,dt*(mode==='flee'?6:1.5));
+  f.phase+=dt*(3+f.sp*.12);
+  const mh=f.h+Math.sin(f.phase)*.22;
+  hd.x+=Math.cos(mh)*f.sp*dt;hd.y+=Math.sin(mh)*f.sp*dt;
+  hd.x=clamp(hd.x,4,W-4);hd.y=clamp(hd.y,4,H-4);
+  const Ls=f.len*s/(N-1);
+  for(let i=1;i<N;i++){const a=f.seg[i-1],b=f.seg[i];const dx=a.x-b.x,dy=a.y-b.y,d=Math.hypot(dx,dy)||1;if(d>Ls){b.x=a.x-dx/d*Ls;b.y=a.y-dy/d*Ls}}
+  f.mode=mode;
+}
+function eat(f,p){
+  ripple(p.x,p.y,12,.6,1.4);f.rec.growth=Math.min(.55,f.rec.growth+.004);S.eaten++;
+  if(S.eaten%20===0&&S.fish.length<10)newKoi();save();renderSide();
+}
+function newKoi(){
+  const roll=Math.random(),pool=Object.keys(V).filter(k=>V[k].rar===(roll<.06?2:roll<.3?1:0));
+  const v=pool[rnd(pool.length)|0],used=new Set(S.fish.map(f=>f.name)),name=NAMES.find(n=>!used.has(n))||'Koi '+(S.fish.length+1);
+  const rec={id:Date.now(),v,seed:(Math.random()*1e9)|0,name,growth:0};S.fish.push(rec);
+  const f=spawnFish(rec,rnd(1)<.5?-20:W+20,rnd(60,H-60));f.h=f.seg[0].x<0?0:Math.PI;
+  toast(`A new koi joined the pond: ${name}, a ${V[v].name}${V[v].rar===2?' (legendary!)':V[v].rar?' (rare!)':''}`);
+}
+
+/* ---------- drawing ---------- */
+function spine(f){
+  const s=sizeOf(f),wmax=f.len*s*.115,P=[];
+  for(let i=0;i<N;i++){const a=f.seg[Math.max(0,i-1)],b=f.seg[Math.min(N-1,i+1)];let fx=a.x-b.x,fy=a.y-b.y;const l=Math.hypot(fx,fy)||1;fx/=l;fy/=l;
+    P.push({x:f.seg[i].x,y:f.seg[i].y,fx,fy,nx:-fy,ny:fx,w:WPROF[i]*wmax})}
+  return P;
+}
+function at(P,t){const i=clamp(Math.floor(t),0,N-2),u=clamp(t-i,0,1),a=P[i],b=P[i+1];return{x:lerp(a.x,b.x,u),y:lerp(a.y,b.y,u),nx:lerp(a.nx,b.nx,u),ny:lerp(a.ny,b.ny,u),w:lerp(a.w,b.w,u)}}
+function bodyPts(P,ox=0,oy=0){
+  const pts=[],h=P[0],ang=Math.atan2(h.fy,h.fx);
+  for(let k=0;k<=8;k++){const a=ang-Math.PI/2+Math.PI*k/8;pts.push(h.x+Math.cos(a)*h.w+ox,h.y+Math.sin(a)*h.w+oy)}
+  for(let i=1;i<N;i++)pts.push(P[i].x+P[i].nx*P[i].w+ox,P[i].y+P[i].ny*P[i].w+oy);
+  for(let i=N-1;i>=1;i--)pts.push(P[i].x-P[i].nx*P[i].w+ox,P[i].y-P[i].ny*P[i].w+oy);
+  return pts;
+}
+function patch(g,P,sp,color,alpha=1){
+  const pts=[],m=10,L=[],R=[];
+  for(let k=0;k<=m;k++){const t=lerp(sp.i0,sp.i1,k/m);if(t>N-1.05)break;const q=at(P,t),env=Math.pow(Math.sin(Math.PI*k/m),.55);
+    const l=clamp(sp.c+sp.hw*env,-.97,.97),r=clamp(sp.c-sp.hw*env,-.97,.97);
+    L.push(q.x+q.nx*q.w*l,q.y+q.ny*q.w*l);R.unshift(q.x+q.nx*q.w*r,q.y+q.ny*q.w*r)}
+  for(let i=0;i<L.length;i+=2)pts.push(L[i],L[i+1]);
+  for(let i=0;i<R.length;i+=2)pts.push(R[i],R[i+1]);
+  if(pts.length>=6)g.poly(pts).fill({color:color??sp.col,alpha});
+}
+function fins(g,f,P){
+  const s=sizeOf(f),c=f.v.fin,q=P[3],flap=Math.sin(f.phase*.5)*.25;
+  for(const side of[1,-1]){const ang=Math.atan2(q.fy,q.fx)+side*(Math.PI*.72+flap),bx=q.x+q.nx*side*q.w*.8,by=q.y+q.ny*side*q.w*.8;
+    g.poly(petal(bx+Math.cos(ang)*f.len*s*.08,by+Math.sin(ang)*f.len*s*.08,ang,f.len*s*.1,f.len*s*.045)).fill({color:c,alpha:.55})}
+  const t=P[N-1],back=Math.atan2(-t.fy,-t.fx)+Math.sin(f.phase-1.2)*.38,TL=f.len*s*.27;
+  const tip=(da,l)=>[t.x+Math.cos(back+da)*l,t.y+Math.sin(back+da)*l];
+  const[a1,a2]=tip(.5,TL),[b1,b2]=tip(-.5,TL),[n1,n2]=tip(0,TL*.55),[c1,c2]=tip(.3,TL*.75),[d1,d2]=tip(-.3,TL*.75);
+  g.poly([t.x,t.y,c1,c2,a1,a2,n1,n2,b1,b2,d1,d2]).fill({color:c,alpha:.6});
+}
+function petal(x,y,ang,l,w){const pts=[],ca=Math.cos(ang),sa=Math.sin(ang);for(let k=0;k<12;k++){const a=TAU*k/12,px=Math.cos(a)*l,py=Math.sin(a)*w;pts.push(x+px*ca-py*sa,y+px*sa+py*ca)}return pts}
+function notchedPad(cx,cy,r,a){const pts=[cx,cy];for(let k=0;k<=24;k++){const t=a+.32+(TAU-.64)*k/24;pts.push(cx+Math.cos(t)*r,cy+Math.sin(t)*r)}return pts}
+
+function draw(day,night,sea){
+  const{light,shadow,koi,fx,surface,dark,glow,ui}=L;
+  for(const g of[light,shadow,koi,fx,surface,dark,glow,ui])g.clear();
+  // dappled light on the bed
+  for(let i=0;i<6;i++){const x=W*(.5+.42*Math.sin(now*.07+i*1.7)),y=H*(.5+.4*Math.cos(now*.05+i*2.3));light.circle(x,y,70+20*Math.sin(now*.3+i)).fill({color:0x5fd4c8,alpha:.035*day})}
+  // koi, hidden ones under pads still drawn (pads cover them)
+  const order=[...fish].sort((a,b)=>sizeOf(a)-sizeOf(b));
+  for(const f of order){const P=spine(f);shadow.poly(bodyPts(P,5,7)).fill({color:0x021417,alpha:.28})}
+  for(const f of order){const P=spine(f);
+    fins(koi,f,P);
+    koi.poly(bodyPts(P)).fill(f.v.base);
+    for(const sp of f.spots)patch(koi,P,sp);
+    if(f.v.metal)patch(koi,P,{i0:.5,i1:11,c:0,hw:.32},0xffffff,.35);
+    else patch(koi,P,{i0:1,i1:10,c:.1,hw:.18},0xffffff,.12);
+    const h=P[0];for(const side of[1,-1])koi.circle(h.x+h.fx*h.w*.35+h.nx*side*h.w*.62,h.y+h.fy*h.w*.35+h.ny*side*h.w*.62,Math.max(.9,h.w*.16)).fill(0x111111);
+  }
+  // food
+  for(const p of pellets){if(p.born>now)continue;fx.circle(p.x+1,p.y+1.4,2.4).fill({color:0x021417,alpha:.3});fx.circle(p.x,p.y,2.3).fill(0x8a5428);fx.circle(p.x-.6,p.y-.7,.8).fill({color:0xe8b27a,alpha:.9})}
+  // ripples and waves
+  for(const r of ripples){const a=r.a*(1-r.r/r.max);fx.circle(r.x,r.y,r.r).stroke({width:1.4,color:0xdff7f2,alpha:a});if(r.r>8)fx.circle(r.x,r.y,r.r*.72).stroke({width:1,color:0xdff7f2,alpha:a*.5})}
+  for(const w of waves){for(const off of[0,12,22]){const pts=[];
+      if(w.dx){for(let y=0;y<=H;y+=8)pts.push(w.pos-w.dx*off+Math.sin(y*.045+now*3)*5,y)}else{for(let x=0;x<=W;x+=8)pts.push(x,w.pos-w.dy*off+Math.sin(x*.045+now*3)*5)}
+      fx.poly(pts,false).stroke({width:off?1:1.8,color:0xe9fbf7,alpha:w.life*(off?.3:.55)})}}
+  for(const s of sparks)fx.circle(s.x,s.y,1.6*s.life+.4).fill({color:0xffffff,alpha:s.life});
+  // surface: petals, leaves, lily pads, flowers
+  for(const p of floaters){const fade=Math.min(1,p.age,(p.life-p.age)/3);
+    if(p.k==='spring')surface.poly(petal(p.x,p.y,p.a,4,2.4)).fill({color:p.c,alpha:fade});
+    else{surface.poly(petal(p.x,p.y,p.a,6,3)).fill({color:p.c,alpha:fade});surface.moveTo(p.x-Math.cos(p.a)*6,p.y-Math.sin(p.a)*6).lineTo(p.x+Math.cos(p.a)*6,p.y+Math.sin(p.a)*6).stroke({width:.6,color:0x5a2a10,alpha:fade*.6})}}
+  for(const p of pads){const a=p.a+Math.sin(now*.4+p.x)*.05;
+    surface.poly(notchedPad(p.x+4,p.y+6,p.r,a)).fill({color:0x021417,alpha:.3});
+    surface.poly(notchedPad(p.x,p.y,p.r,a)).fill(sea==='autumn'?0x6f8a3a:sea==='winter'?0x4f7a5e:0x4c8a3a);
+    for(let k=1;k<8;k++){const t=a+.32+(TAU-.64)*k/8;surface.moveTo(p.x,p.y).lineTo(p.x+Math.cos(t)*p.r*.85,p.y+Math.sin(t)*p.r*.85)}
+    surface.stroke({width:.8,color:0x9fd17f,alpha:.35});
+    surface.poly(notchedPad(p.x,p.y,p.r,a)).stroke({width:1.2,color:0x2f6a2a,alpha:.8});
+    if(sea==='winter')surface.circle(p.x-p.r*.25,p.y-p.r*.2,p.r*.38).fill({color:0xffffff,alpha:.55})}
+  if(sea==='summer'||sea==='spring'){const p=pads[0],q=pads[1];
+    for(const[fp,col]of[[p,0xf6a5c0],[q,0xfff1f5]]){const cx=fp.x+fp.r*.2,cy=fp.y-fp.r*.15;
+      for(let k=0;k<8;k++){const a=k*TAU/8+now*.05;surface.poly(petal(cx+Math.cos(a)*5,cy+Math.sin(a)*5,a,7,3.4)).fill(col)}
+      for(let k=0;k<5;k++){const a=k*TAU/5+.3;surface.poly(petal(cx+Math.cos(a)*3,cy+Math.sin(a)*3,a,4.5,2.4)).fill(0xffd6e4)}
+      surface.circle(cx,cy,2.4).fill(0xf5c542)}}
+  // the shadow of your hand over the pond
+  const hand=hold?{x:240,y:52,k:Math.min(1,(now-hold.t0)/2)}:lure?{x:lure.x,y:lure.y-40,k:.6}:null;
+  if(hand)for(let i=5;i>0;i--)ui.circle(hand.x,hand.y,22+i*9*hand.k).fill({color:0x021417,alpha:.05*hand.k});
+  if(hold){const k=Math.min(1,(now-hold.t0)/2);ui.arc(240,52,16,-Math.PI/2,-Math.PI/2+TAU*k).stroke({width:3,color:0xffffff,alpha:.85})}
+  // night
+  if(night>0)dark.rect(0,0,W,H).fill({color:0x0a1033,alpha:.62*night});
+  const dusk=Math.max(0,1-Math.abs(night-.5)*2.2);if(dusk>0)dark.rect(0,0,W,H).fill({color:0xff8a3d,alpha:.12*dusk});
+  if(S.set.rain)dark.rect(0,0,W,H).fill({color:0x2b3a44,alpha:.18});
+  // snow (above the water) and fireflies
+  for(const d of drops){const k=1-d.t/1.2;if(k>0)glow.circle(d.x,d.y-k*10,.8+k*2.2).fill({color:0xffffff,alpha:.9})}
+  if(night>.35&&sea!=='winter')for(const f of flies){const b=Math.max(0,Math.sin(f.ph))*(night-.35)/.65;glow.circle(f.x,f.y,7).fill({color:0xd8ff6a,alpha:.12*b});glow.circle(f.x,f.y,1.6).fill({color:0xf4ffc0,alpha:.9*b})}
+}
+
+/* ---------- side panel ---------- */
+function hex(c){return'#'+c.toString(16).padStart(6,'0')}
+function renderSide(){
+  $('s-n').textContent=S.fish.length;$('s-e').textContent=S.eaten;
+  $('s-d').textContent=Math.floor((Date.now()-S.adopted)/864e5)+1;
+  const left=20-S.eaten%20;$('s-next').textContent=S.fish.length<10?`A new koi arrives in ${left} pellet${left===1?'':'s'}`:'The pond is full: 10 koi';
+  $('s-m').style.width=(S.fish.length<10?(S.eaten%20)/20*100:100)+'%';
+  $('fish').innerHTML=S.fish.map(r=>{const v=V[r.v];const tag=v.rar===2?'<em class="tag leg">legendary</em>':v.rar?'<em class="tag">rare</em>':'';
+    return`<li><i style="background:${hex(v.base)};box-shadow:inset -8px 0 0 ${hex((v.make(rng(r.seed))[0]||{col:v.fin}).col)}"></i><div>${r.name.replace(/[<>&"]/g,'')} ${tag}<br><span>${v.name}</span></div><span>${Math.round((.78+Math.min(.55,r.growth))/.78*100)}% size</span></li>`}).join('');
+}
+for(const id of['time','season'])$(id).value=S.set[id],$(id).addEventListener('change',e=>{S.set[id]=e.target.value;save();log(id==='time'?`Time: ${e.target.selectedOptions[0].text.toLowerCase()}`:`Season: ${e.target.selectedOptions[0].text.toLowerCase()}`)});
+$('rain').checked=!!S.set.rain;$('rain').addEventListener('change',e=>{S.set.rain=e.target.checked;save();log(e.target.checked?'It’s raining on the pond':'The rain stopped')});
+$('reset').addEventListener('click',()=>{const b=$('reset');if(b.dataset.sure!=='1'){b.dataset.sure='1';b.textContent='Tap again to reset';setTimeout(()=>{b.dataset.sure='';b.textContent='Start over'},3000);return}
+  S=fresh();save();fish.length=0;S.fish.forEach(r=>spawnFish(r));pellets=[];b.dataset.sure='';b.textContent='Start over';renderSide();log('A fresh pond with four koi')});
+function log(h){$('log').innerHTML=h}
+function toast(t){const el=$('toast');el.textContent=t;el.hidden=false;clearTimeout(toast.t);toast.t=setTimeout(()=>el.hidden=true,4500)}
+setInterval(renderSide,60000);
+}
+</script>
+</body>
+</html>
