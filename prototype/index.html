@@ -201,7 +201,7 @@ function drawBed(){
   const g=L.bed,r=rng(7),sea=season(),P=PAL[sea];g.clear();
   // just water: deeper at the edges, pale and luminous toward the middle, in many soft steps
   g.rect(0,0,W,H).fill(P.deep);
-  const n=40;for(let i=0;i<n;i++){const t=i/(n-1),k=1.08-t*.84;g.ellipse(W*.46,H*.44,W*.74*k,H*.78*k).fill({color:mix(P.deep,P.pale,Math.pow(t,.8)),alpha:.3})}
+  const n=40;for(let i=0;i<n;i++){const t=i/(n-1),k=1.08-t*.84;g.ellipse(W*.46,H*.44,W*.74*k,H*.78*k).fill({color:mix(P.deep,P.pale,Math.pow(t,.9)*.6),alpha:.3})}
   // the pond floor far below: pale sand drifts and smooth stones, all soft-edged
   for(let i=0;i<9;i++)soft(g,lerp(90,390,r()),lerp(70,250,r()),lerp(22,46,r()),lerp(12,24,r()),0xffffff,.14);
   for(let i=0;i<12;i++){const a=r()*TAU,d=lerp(.86,1.02,r());soft(g,W/2+Math.cos(a)*W*.5*d,H/2+Math.sin(a)*H*.5*d,lerp(8,16,r()),lerp(6,11,r()),mix(P.deep,0x1d5560,.4),.22)}
@@ -213,6 +213,7 @@ function drawBed(){
 const rays=[];{const r=rng(21);for(let i=0;i<6;i++)rays.push({o:lerp(-140,260,r()),w:lerp(18,52,r()),ph:r()*TAU,sp:lerp(.08,.2,r())})}
 const caus=[];{const r=rng(9);for(let i=0;i<26;i++)caus.push({x:lerp(30,450,r()),y:lerp(25,295,r()),s:lerp(9,20,r()),ph:r()*TAU,sp:lerp(.3,.6,r())})}
 const motes=[];{const r=rng(13);for(let i=0;i<18;i++)motes.push({x:r()*W,y:r()*H,s:lerp(.8,2.2,r()),ph:r()*TAU,vx:lerp(-3,3,r()),vy:lerp(-5,-1.5,r())})}
+const dapples=[];{const r=rng(31);for(let i=0;i<9;i++)dapples.push({x:lerp(20,460,r()),y:lerp(20,300,r()),rx:lerp(34,70,r()),ry:lerp(22,44,r()),ph:r()*TAU,sp:lerp(.05,.12,r())})}
 const mists=[];{const r=rng(17);for(let i=0;i<4;i++)mists.push({x:r()*W,y:r()*H,rx:lerp(80,140,r()),ry:lerp(40,70,r()),vx:lerp(2,5,r())})}
 
 /* ---------- gestures: what the firmware would do with sensor events ---------- */
@@ -424,12 +425,14 @@ function draw(day,night,sea){
   const{light,shadow,aura,koi,fx,surface,mist,dark,glow,ui}=L,P0=PAL[sea];
   for(const g of[light,shadow,aura,koi,fx,surface,mist,dark,glow,ui])g.clear();
   // light from above: a bloom in the upper left, slow shafts across the water, caustic loops on the floor
-  for(let i=0;i<12;i++)light.circle(30,10,30+i*20).fill({color:0xfff1cf,alpha:.024*day});
+  for(let i=0;i<12;i++)light.circle(30,10,30+i*20).fill({color:0xfff1cf,alpha:.011*day});
   for(const ry of rays){const k=.6+.4*Math.sin(now*ry.sp+ry.ph),o=ry.o+Math.sin(now*ry.sp*.7+ry.ph)*14,dx=.62,dy=1;
-    for(const[wk,al]of[[1.9,.008],[1.45,.01],[1,.014],[.55,.014]]){const w=ry.w*wk;light.poly([o,-10,o+w,-10,o+w*1.8+H*dx*1.3,H*1.3,o+H*dx*1.3,H*1.3]).fill({color:0xfff6dc,alpha:al*k*day})}}
+    for(const[wk,al]of[[1.9,.008],[1.45,.01],[1,.014],[.55,.014]]){const w=ry.w*wk;light.poly([o,-10,o+w,-10,o+w*1.8+H*dx*1.3,H*1.3,o+H*dx*1.3,H*1.3]).fill({color:0xfff6dc,alpha:al*k*day*.55})}}
   for(const c of caus){const pts=[],x=c.x+Math.sin(now*.11+c.ph)*6,y=c.y+Math.cos(now*.09+c.ph)*4;
     for(let k=0;k<16;k++){const a=k/16*TAU,rr=c.s*(1+.18*Math.sin(a*3+now*c.sp+c.ph)+.1*Math.sin(a*2-now*c.sp*.7));pts.push(x+Math.cos(a)*rr*1.3,y+Math.sin(a)*rr)}
     const al=(.05+.035*Math.sin(now*c.sp*1.3+c.ph))*(.35+.65*day);light.poly(pts).stroke({width:2.2,color:0xeafffa,alpha:al*.35});light.poly(pts).stroke({width:.8,color:0xeafffa,alpha:al})}
+  // dappled shade from leaves overhead, drifting slowly across the floor
+  if(day>0)for(const d of dapples){const x=d.x+Math.sin(now*d.sp+d.ph)*10,y=d.y+Math.cos(now*d.sp*.8+d.ph)*6;soft(shadow,x,y,d.rx,d.ry,0x0d3f4a,.11*day)}
   // koi: soft shadows far below, then a faint aura, then the painted body
   const order=[...fish].sort((a,b)=>sizeOf(a)-sizeOf(b)),sh=mix(P0.deep,0x0f2f4a,.5);
   for(const f of order){const P=spine(f),t=P[N-1],bk=Math.atan2(-t.fy,-t.fx),TL=f.len*sizeOf(f)*.34;
@@ -477,18 +480,18 @@ function draw(day,night,sea){
       for(let k=0;k<5;k++){const a=k*TAU/5+.3;surface.poly(petal(cx+Math.cos(a)*3,cy+Math.sin(a)*3,a,4.5,2.4)).fill(0xffe0ea)}
       surface.circle(cx,cy,2.4).fill(0xf7d26a)}}
   // drifting mist over the whole pond, and a pale haze toward the edges, like looking through a dream
-  for(const m of mists){const x=((m.x+now*m.vx)%(W+2*m.rx))-m.rx;soft(mist,x,m.y+Math.sin(now*.05+m.rx)*10,m.rx,m.ry,0xffffff,.09*(.4+.6*day))}
-  for(const[w,al]of[[80,.02],[62,.02],[46,.025],[32,.03],[20,.035],[10,.045]])mist.rect(0,0,W,H).stroke({width:w,color:0xf4fffd,alpha:al*(.35+.65*day)});
+  for(const m of mists){const x=((m.x+now*m.vx)%(W+2*m.rx))-m.rx;soft(mist,x,m.y+Math.sin(now*.05+m.rx)*10,m.rx,m.ry,0xffffff,.09*(.45+.2*day))}
+  for(const[w,al]of[[80,.02],[62,.02],[46,.025],[32,.03],[20,.035],[10,.045]])mist.rect(0,0,W,H).stroke({width:w,color:0xf4fffd,alpha:al*(.35+.15*day)});
   // the shadow of your hand over the pond
   const hand=hold?{x:240,y:52,k:Math.min(1,(now-hold.t0)/2)}:lure?{x:lure.x,y:lure.y-40,k:.6}:null;
   if(hand)for(let i=5;i>0;i--)ui.circle(hand.x,hand.y,22+i*9*hand.k).fill({color:0x0f2f4a,alpha:.05*hand.k});
   if(hold){const k=Math.min(1,(now-hold.t0)/2);ui.arc(240,52,16,-Math.PI/2,-Math.PI/2+TAU*k).stroke({width:3,color:0xffffff,alpha:.85})}
   // night: deep blue, not black; dusk a warm wash
-  if(night>0)dark.rect(0,0,W,H).fill({color:0x0b1a4a,alpha:.6*night});
+  if(night>0)dark.rect(0,0,W,H).fill({color:0x14306e,alpha:.42*night});
   const dusk=Math.max(0,1-Math.abs(night-.5)*2.2);if(dusk>0)dark.rect(0,0,W,H).fill({color:0xff9a5a,alpha:.12*dusk});
   if(S.set.rain)dark.rect(0,0,W,H).fill({color:0x2b3a44,alpha:.18});
   // things that glow through the dark: moonlight on the water, the koi's own soft light, lotus blooms, motes, snow, fireflies
-  if(night>0){for(let i=0;i<22;i++)glow.ellipse(W*.74,H*.24,10+i*5.5,7+i*3.7).fill({color:0xbcd6ff,alpha:.013*night});
+  if(night>0){for(let i=0;i<22;i++)glow.ellipse(W*.74,H*.24,10+i*5.5,7+i*3.7).fill({color:0xbcd6ff,alpha:.016*night});
     for(const f of order){const P=spine(f),c=mix(f.v.base,0xffe8c0,.4);for(const[wk,al]of[[3.2,.014],[2.7,.018],[2.2,.024],[1.7,.03],[1.25,.04]])glow.poly(bodyPts(P,0,0,wk)).fill({color:c,alpha:al*night})}}
   for(const[cx,cy]of lotus)for(let i=0;i<4;i++)glow.circle(cx,cy,8+i*7).fill({color:0xfff0d8,alpha:.04*(.5+night)});
   for(const m of motes){const b=.5+.5*Math.sin(now*.8+m.ph);for(const[k,al]of[[4.5,.015],[3.5,.02],[2.6,.03],[1.8,.05],[1,.5]])glow.circle(m.x,m.y,m.s*k).fill({color:0xfff6dd,alpha:al*b*(.5+.5*night)})}
