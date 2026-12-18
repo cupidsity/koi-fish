@@ -292,16 +292,24 @@ function moveFish(f,dt,night){
   // smooth wandering: the heading drifts on slow waves, never jitters
   f.wh+=(Math.sin(now*.31+f.n1)*.5+Math.sin(now*.13+f.n2)*.5)*dt*.6;
   dir=[Math.cos(f.wh),Math.sin(f.wh)];
-  if(f.hide&&now<f.hide.t1){const p=f.hide.pad;mode='hide';force=90;maxTurn=2.6;
-    if(Math.hypot(p.x-hd.x,p.y-hd.y)<p.r*.6){f.hidden=true}
-    if(f.hidden){dir=[Math.cos(f.h),Math.sin(f.h)];want=3}else{tgt={x:p.x,y:p.y};want=90;arrive=p.r*1.2}}
+  const ch=Math.cos(f.h),sh=Math.sin(f.h);
+  if(f.hide&&now<f.hide.t1){const p=f.hide.pad;mode='hide';force=60;maxTurn=1.3;
+    // settle as soon as the head is under the pad: neighbours push each other apart,
+    // so a koi aiming for the exact centre would circle it forever
+    if(Math.hypot(p.x-hd.x,p.y-hd.y)<p.r*.95){f.hidden=true}
+    if(f.hidden){dir=[ch,sh];want=3;maxTurn=.3}else{tgt={x:p.x,y:p.y};want=60;arrive=p.r*1.6}}
   else{f.hide=null;f.hidden=false;
-    if(f.flee&&now<f.flee.t1){const k=Math.hypot(hd.x-f.flee.x,hd.y-f.flee.y)||1;dir=[(hd.x-f.flee.x)/k,(hd.y-f.flee.y)/k];want=105;force=150;maxTurn=2;mode='flee'}
+    if(f.flee&&now<f.flee.t1){const k=Math.hypot(hd.x-f.flee.x,hd.y-f.flee.y)||1;let ax=(hd.x-f.flee.x)/k,ay=(hd.y-f.flee.y)/k;
+      // a koi facing the splash peels off to the side instead of spinning round on the spot
+      if(ax*ch+ay*sh<0){const px=-sh,py=ch,side=px*ax+py*ay>=0?1:-1;ax=px*side;ay=py*side}
+      dir=[ax,ay];want=95;force=110;maxTurn=1.7;mode='flee'}
     else{f.flee=null;
-      let best=null,bd=240;for(const p of pellets){if(p.born>now)continue;const d=Math.hypot(p.x-hd.x,p.y-hd.y);if(d<bd){bd=d;best=p}}
-      if(best){tgt=best;want=lerp(42,54,f.cur);force=55;maxTurn=1.8;arrive=40;mode='food';if(bd<7*s+2){best.gone=1;eat(f,best)}}
-      else if(lure&&f.cur>.35){tgt={x:lure.x+Math.sin(now*.4+f.n1)*30,y:lure.y+Math.sin(now*.33+f.n2)*20};want=36;force=40;arrive=50;mode='lure'}
-      else if(f.follow&&now>f.follow.t0&&now<f.follow.t1){dir=[f.follow.dx,f.follow.dy];want=f.base*1.8;force=60;maxTurn=1.6;mode='ride'}
+      // prefer pellets ahead: one just behind costs a wide loop, not a spin
+      let best=null,bc=1e9;for(const p of pellets){if(p.born>now)continue;const dx=p.x-hd.x,dy=p.y-hd.y,d=Math.hypot(dx,dy);if(d>240)continue;const c=d*(1.7-.7*(dx*ch+dy*sh)/(d||1));if(c<bc){bc=c;best=p}}
+      const bd=best?Math.hypot(best.x-hd.x,best.y-hd.y):1e9;
+      if(best){tgt=best;want=lerp(40,50,f.cur);force=50;maxTurn=1.2;arrive=45;mode='food';if(bd<8*s+3){best.gone=1;eat(f,best)}}
+      else if(lure&&f.cur>.35){tgt={x:lure.x+Math.sin(now*.4+f.n1)*30,y:lure.y+Math.sin(now*.33+f.n2)*20};want=36;force=40;arrive=50;maxTurn=.9;mode='lure'}
+      else if(f.follow&&now>f.follow.t0&&now<f.follow.t1){dir=[f.follow.dx,f.follow.dy];want=f.base*1.8;force=60;maxTurn=1;mode='ride'}
       else if(f.region&&now>f.region.t0&&now<f.region.t1){if(!f.rt||Math.hypot(f.rt.x-hd.x,f.rt.y-hd.y)<25||f.rt.y<f.region.y0-1||f.rt.y>f.region.y1+1)f.rt={x:rnd(60,W-60),y:rnd(f.region.y0,f.region.y1)};tgt=f.rt;want=f.base*1.5;force=45;arrive=30;mode='region'}
     }}
   if(f.follow&&now>f.follow.t1)f.follow=null;if(f.region&&now>f.region.t1)f.region=null;
@@ -309,14 +317,18 @@ function moveFish(f,dt,night){
     if(d<arrive)want*=Math.max(mode==='hide'?.04:.15,d/arrive); // slow down near the target instead of circling it
     if(mode!=='flee'&&mode!=='ride')f.wh=Math.atan2(dir[1],dir[0])}
   // look ahead and turn away from the walls early
-  const ax=hd.x+f.vx*1.2,ay=hd.y+f.vy*1.2,m=42;
+  const ax=hd.x+f.vx*1.6,ay=hd.y+f.vy*1.6,m=42;
   if(mode!=='hide'&&(ax<m||ax>W-m||ay<m||ay>H-m)){const cx=W/2-hd.x,cy=H/2-hd.y,k=Math.hypot(cx,cy)||1;dir=[dir[0]*.3+cx/k,dir[1]*.3+cy/k];f.wh=Math.atan2(dir[1],dir[0])}
   // room between koi
   for(const o of fish){if(o===f)continue;const p=o.seg[0],d=Math.hypot(p.x-hd.x,p.y-hd.y);if(d<26&&d>0){dir=[dir[0]+(hd.x-p.x)/d*.5,dir[1]+(hd.y-p.y)/d*.5]}}
   // a koi always swims the way it faces: turn the facing gently, then go forward.
   // slow koi turn slowly, so they drift to a stop instead of spinning on the spot
-  const want_h=Math.atan2(dir[1],dir[0]),turnK=clamp(f.sp/18,.12,1);
-  f.h+=clamp(angDiff(want_h,f.h),-maxTurn*turnK*dt,maxTurn*turnK*dt);
+  // the turn rate is capped by speed (a koi can't swim a circle tighter than ~half its body),
+  // eases in and out (angular acceleration is limited), and a sharp turn costs speed, like banking
+  const want_h=Math.atan2(dir[1],dir[0]),off=angDiff(want_h,f.h),Rmin=Math.max(30,f.len*s*.6);
+  const wcap=Math.min(maxTurn,.15+f.sp/Rmin),wt=clamp(off*1.6,-wcap,wcap);
+  f.w=(f.w||0)+clamp(wt-(f.w||0),-2.4*dt,2.4*dt);f.h+=f.w*dt;
+  want*=1-.45*clamp((Math.abs(off)-.6)/1.8,0,1);
   const sp=f.sp+clamp(want-f.sp,-force*dt,force*dt);f.sp=Math.max(0,sp);
   f.vx=Math.cos(f.h)*f.sp;f.vy=Math.sin(f.h)*f.sp;
   hd.x=clamp(hd.x+f.vx*dt,4,W-4);hd.y=clamp(hd.y+f.vy*dt,4,H-4);
