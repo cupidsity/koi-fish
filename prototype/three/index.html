@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Koi pond · three.js</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Zen+Maru+Gothic:wght@500;700;900&display=swap">
+<style>
+:root{color-scheme:dark;--bg:#0b1a1c;--panel:#122629;--line:#22403f;--ink:#f3eee4;--mute:#a6b8b2;--koi:#ee5a2c}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:radial-gradient(1200px 700px at 30% 0%,#13302f,var(--bg));color:var(--ink);font:16px/1.55 "Zen Maru Gothic",system-ui,sans-serif;min-height:100vh}
+button,select{font:inherit;color:inherit}
+:focus-visible{outline:3px solid var(--koi);outline-offset:2px}
+.wrap{max-width:1240px;margin:auto;padding:20px max(16px,3vw) 40px;display:grid;grid-template-columns:minmax(0,1.7fr) minmax(280px,1fr);gap:24px;align-items:start}
+@media(max-width:920px){.wrap{grid-template-columns:1fr}}
+h1{font-size:clamp(32px,4.5vw,48px);line-height:1.05;font-weight:900;margin:0}
+.lede{margin:6px 0 18px;color:var(--mute)}
+.device{background:#1b1d1f;border-radius:26px;padding:22px;box-shadow:0 20px 60px rgb(0 0 0/.35),inset 0 0 0 2px #2b2e31}
+#pond{aspect-ratio:3/2;border-radius:8px;overflow:hidden;background:#2a7d7d;touch-action:none;cursor:grab}
+#pond canvas{display:block;width:100%;height:100%}
+.log{margin:12px 0 0;min-height:1.6em;color:var(--mute);font-size:15px}
+.small{font-size:13px;color:var(--mute);margin:4px 0 0}
+.side{display:grid;gap:18px}
+.card{background:var(--panel);border:1.5px solid var(--line);border-radius:16px;padding:16px}
+.card h2{font-size:20px;font-weight:900;margin:0 0 10px;line-height:1.1}
+.pad{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.pad button,.btn{min-height:48px;border-radius:12px;border:1.5px solid var(--line);background:transparent;cursor:pointer;padding:4px 8px;font-weight:700;line-height:1.15}
+.pad button:hover,.btn:hover{border-color:var(--koi)}
+.pad button small{display:block;font-weight:500;font-size:13px;color:var(--mute)}
+.pad .wide{grid-column:span 3}.pad .arrow{font-size:22px}
+.feed{background:var(--koi)!important;border-color:var(--koi)!important;color:#fff}.feed small{color:#ffe3dc!important}
+label.f{display:grid;gap:4px;font-size:14px;font-weight:700}
+select{min-height:44px;border-radius:10px;border:1.5px solid var(--line);background:var(--bg);padding:6px 10px;font-size:16px}
+.stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-bottom:8px}
+.stats b{display:block;font-size:28px;font-weight:900;line-height:1}.stats span{font-size:13px;color:var(--mute)}
+.fish{list-style:none;margin:10px 0 0;padding:0;display:grid;gap:6px}
+.fish li{display:grid;grid-template-columns:22px minmax(0,1fr) auto;gap:10px;align-items:center;font-size:15px}
+.fish i{width:22px;height:14px;border-radius:50% 40% 40% 50%;display:block;border:1px solid rgb(0 0 0/.25)}
+.fish span{color:var(--mute);font-size:13px}
+.toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:var(--ink);color:var(--bg);font-weight:700;border-radius:14px;padding:12px 18px;z-index:9;max-width:calc(100% - 32px)}
+</style>
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+} }
+</script>
+</head>
+<body>
+<main class="wrap">
+<section>
+  <h1>Koi pond</h1>
+  <p class="lede">The three.js pond: modelled koi with soft painted light, lily pads and drifting caustics, seen from straight above like the device screen.</p>
+  <div class="device"><div id="pond" aria-label="Koi pond. Drag to swipe, press and hold to feed, tap to splash."></div></div>
+  <p class="log" id="log">Loading the pond…</p>
+  <p class="small">Drag to swipe, hold still for 2 s to feed, tap to splash. Serve this folder over http (for example <code>npx serve prototype</code>), since ES modules don't load from file://.</p>
+</section>
+<aside class="side">
+  <div class="card">
+    <h2>Gestures</h2>
+    <div class="pad" role="group" aria-label="Sensor gestures">
+      <span></span><button class="arrow" data-g="up" aria-label="Swipe up">↑<small>swipe</small></button><span></span>
+      <button class="arrow" data-g="left" aria-label="Swipe left">←<small>swipe</small></button>
+      <button class="arrow" data-g="down" aria-label="Swipe down">↓<small>swipe</small></button>
+      <button class="arrow" data-g="right" aria-label="Swipe right">→<small>swipe</small></button>
+      <button class="wide feed" data-g="feed">Hold hand near<small>2 s, drops food · F</small></button>
+      <button data-g="splash">Dip in<small>splash · S</small></button>
+      <button data-g="slow">Slow wave<small>koi get curious</small></button>
+      <button data-g="rapid">Rapid swipes<small>koi hide</small></button>
+    </div>
+  </div>
+  <div class="card">
+    <h2>Scene</h2>
+    <label class="f" for="time">Time<select id="time"><option value="auto">Real time</option><option value="day">Day</option><option value="dusk">Dusk</option><option value="night">Night</option></select></label>
+  </div>
+  <div class="card">
+    <h2>Your koi</h2>
+    <div class="stats"><div><b id="s-n">–</b><span>koi</span></div><div><b id="s-e">–</b><span>pellets eaten</span></div></div>
+    <span class="small" id="s-next"></span>
+    <ul class="fish" id="fish"></ul>
+    <p class="small">Saved in this browser. <button class="btn" id="reset" style="min-height:36px;padding:0 12px;margin-left:6px">Start over</button></p>
+  </div>
+</aside>
+</main>
+<div class="toast" id="toast" role="status" hidden></div>
+<script type="module" src="./js/main.js"></script>
+</body>
+</html>
