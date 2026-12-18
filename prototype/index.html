@@ -29,7 +29,7 @@ h1{font-size:clamp(32px,4.5vw,48px);line-height:1.05;font-weight:900;margin:0}
 .sensor{position:absolute;top:7px;left:50%;transform:translateX(-50%);width:34px;height:9px;border-radius:5px;background:#090a0b;box-shadow:inset 0 0 0 1px #34383b}
 .sensor i{position:absolute;top:2px;left:6px;width:5px;height:5px;border-radius:50%;background:#5a1d1d;transition:background .2s}
 .sensor i.on{background:#ff6b5b;box-shadow:0 0 8px #ff6b5b}
-#pond{aspect-ratio:3/2;border-radius:8px;overflow:hidden;background:#0e3b43;touch-action:none;cursor:grab}
+#pond{aspect-ratio:3/2;border-radius:8px;overflow:hidden;background:#2b767d;touch-action:none;cursor:grab}
 #pond canvas{display:block;width:100%;height:100%}
 .log{margin:12px 0 0;min-height:1.6em;color:var(--mute);font-size:15px}
 .log b{color:var(--ink);font-weight:700}
@@ -121,15 +121,15 @@ function rng(seed){let a=seed>>>0;return()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.im
 const angDiff=(a,b)=>{let d=a-b;while(d>Math.PI)d-=TAU;while(d<-Math.PI)d+=TAU;return d};
 
 /* ---------- varieties: every koi is drawn by code ---------- */
-const RED=0xe2412a,WHITE=0xf6f1e7,BLACK=0x1d1b1f;
+const RED=0xec5f26,WHITE=0xf8efe0,BLACK=0x1d1b1f;
 const V={
- kohaku:{name:'Kohaku',rar:0,base:WHITE,fin:0xffffff,make:r=>blots(r,RED,2+(r()*2|0),.6,.95)},
- sanke:{name:'Sanke',rar:0,base:WHITE,fin:0xffffff,make:r=>[...blots(r,RED,2,.55,.9),...blots(r,BLACK,3+(r()*3|0),.15,.3,.18)]},
+ kohaku:{name:'Kohaku',rar:0,base:WHITE,fin:0xfffaf0,make:r=>blots(r,RED,2+(r()*2|0),.6,.95)},
+ sanke:{name:'Sanke',rar:0,base:WHITE,fin:0xfffaf0,make:r=>[...blots(r,RED,2,.55,.9),...blots(r,BLACK,3+(r()*3|0),.15,.3,.18)]},
  showa:{name:'Showa',rar:0,base:BLACK,fin:0x3a3236,make:r=>[...blots(r,RED,2+(r()*2|0),.5,.9),...blots(r,WHITE,2,.35,.6,.3)]},
  chagoi:{name:'Chagoi',rar:0,base:0xa8733f,fin:0xc99a63,make:()=>[]},
  yamabuki:{name:'Yamabuki',rar:0,base:0xf0b12e,fin:0xffd36b,metal:1,make:()=>[]},
  asagi:{name:'Asagi',rar:1,base:0x6f8ea6,fin:0xe7704f,make:()=>[{i0:2,i1:13,c:.86,hw:.16,col:0xe7704f},{i0:2,i1:13,c:-.86,hw:.16,col:0xe7704f},{i0:0,i1:2.2,c:0,hw:.8,col:0xc9d6df}]},
- tancho:{name:'Tancho',rar:1,base:WHITE,fin:0xffffff,make:()=>[{i0:.4,i1:2.4,c:0,hw:.75,col:RED}]},
+ tancho:{name:'Tancho',rar:1,base:WHITE,fin:0xfffaf0,make:()=>[{i0:.4,i1:2.4,c:0,hw:.75,col:RED}]},
  platinum:{name:'Platinum Ogon',rar:2,base:0xe9eef2,fin:0xf7fafc,metal:1,make:()=>[]}
 };
 function blots(r,col,n,h0,h1,maxSpan=.35){const out=[];for(let k=0;k<n;k++){const span=1.5+r()*maxSpan*14,i0=r()*(12-span);out.push({i0,i1:i0+span,c:(r()-.5)*.7,hw:lerp(h0,h1,r()),col})}return out}
@@ -161,6 +161,8 @@ const pads=[{x:72,y:68,r:30,a:.6},{x:404,y:250,r:34,a:2.4},{x:392,y:58,r:22,a:4}
 let ripples=[],waves=[],pellets=[],floaters=[],drops=[],flies=[],sparks=[];
 let lure=null,hold=null,now=0;
 for(let i=0;i<14;i++)flies.push({x:rnd(W),y:rnd(H),a:rnd(TAU),ph:rnd(TAU)});
+// short ripple lines drifting on the surface, like the strokes in a painted pond
+const glints=[];{const r=rng(5);for(let i=0;i<18;i++)glints.push({x:lerp(50,430,r()),y:lerp(45,275,r()),l:lerp(6,14,r()),a:lerp(-.4,.4,r()),ph:r()*TAU,sp:lerp(.15,.35,r())})}
 
 /* ---------- time and season ---------- */
 function dayAmount(){
@@ -171,29 +173,47 @@ function dayAmount(){
 function season(){if(S.set.season!=='auto')return S.set.season;const m=new Date().getMonth();return m<2||m===11?'winter':m<5?'spring':m<8?'summer':'autumn'}
 
 /* ---------- PixiJS setup (vector shapes only, so it ports to a microcontroller) ---------- */
+// soft edges come from stacks of translucent shapes, never from blur filters,
+// so the ESP32-S3 can draw the same thing with plain alpha-blended fills
 const app=new PIXI.Application();
 const L={};
 (async()=>{
-  await app.init({width:W,height:H,antialias:true,background:0x0e3b43,resolution:Math.min(2,window.devicePixelRatio||1),autoDensity:true});
+  await app.init({width:W,height:H,antialias:true,background:0x5fb3b0,resolution:Math.min(2,window.devicePixelRatio||1),autoDensity:true});
   $('pond').appendChild(app.canvas);
-  for(const k of['bed','light','shadow','koi','fx','surface','dark','glow','ui'])L[k]=app.stage.addChild(new PIXI.Graphics());
-  L.light.blendMode='add';L.glow.blendMode='add';
+  for(const k of['bed','light','shadow','aura','koi','fx','surface','mist','dark','glow','ui'])L[k]=app.stage.addChild(new PIXI.Graphics());
+  L.light.blendMode='add';L.aura.blendMode='add';L.glow.blendMode='add';
   drawBed();fit();new ResizeObserver(fit).observe($('pond'));
   app.ticker.add(tk=>step(Math.min(.05,tk.deltaMS/1000)));
   log('The koi are exploring. Try a swipe.');renderSide();
 })();
 function fit(){const w=$('pond').clientWidth;if(!w||!app.renderer)return;app.renderer.resize(w,w*H/W);app.stage.scale.set(w/W)}
 
+const mix=(a,b,t)=>{const c=(s)=>((a>>s&255)+((b>>s&255)-(a>>s&255))*t)|0;return c(16)<<16|c(8)<<8|c(0)};
+// a soft-edged blob: the same ellipse three times, wide and faint to small and solid
+function soft(g,x,y,rx,ry,color,alpha){for(const[k,al]of[[1.45,.22],[1.2,.35],[1,.55]])g.ellipse(x,y,rx*k,ry*k).fill({color,alpha:alpha*al})}
+const PAL={
+  spring:{deep:0x3f8f8c,pale:0xd6f5e8,pad:0x7fbf86,padLit:0xc4ebb0,vein:0xe4f7d2},
+  summer:{deep:0x2f8389,pale:0xcaf2ea,pad:0x6fb88a,padLit:0xbfe8b8,vein:0xe0f6da},
+  autumn:{deep:0x3b7b7b,pale:0xe4eedc,pad:0x9fb46e,padLit:0xe2dc9e,vein:0xf3edc8},
+  winter:{deep:0x47809a,pale:0xe8f4f8,pad:0x86ad9c,padLit:0xd3e6dc,vein:0xf0f7f3}};
 let bedSeason='';
 function drawBed(){
-  const g=L.bed,r=rng(7);g.clear();
-  g.rect(0,0,W,H).fill(0x0f4049);
-  for(let i=0;i<7;i++)g.circle(rnd(W),rnd(H),rnd(60,120)).fill({color:0x125058,alpha:.5});
-  for(let i=0;i<60;i++){const x=r()*W,y=r()*H,s=lerp(4,13,r());g.ellipse(x,y,s,s*lerp(.6,.9,r())).fill({color:[0x0b3036,0x16525a,0x0d3a40][i%3],alpha:.75})}
-  for(let i=0;i<300;i++)g.circle(r()*W,r()*H,.7).fill({color:0x6fb3a6,alpha:.18});
-  g.rect(0,0,W,H).stroke({width:18,color:0x0a2a30,alpha:.55});
-  bedSeason=season();
+  const g=L.bed,r=rng(7),sea=season(),P=PAL[sea];g.clear();
+  // just water: deeper at the edges, pale and luminous toward the middle, in many soft steps
+  g.rect(0,0,W,H).fill(P.deep);
+  const n=40;for(let i=0;i<n;i++){const t=i/(n-1),k=1.08-t*.84;g.ellipse(W*.46,H*.44,W*.74*k,H*.78*k).fill({color:mix(P.deep,P.pale,Math.pow(t,.8)),alpha:.3})}
+  // the pond floor far below: pale sand drifts and smooth stones, all soft-edged
+  for(let i=0;i<9;i++)soft(g,lerp(90,390,r()),lerp(70,250,r()),lerp(22,46,r()),lerp(12,24,r()),0xffffff,.14);
+  for(let i=0;i<12;i++){const a=r()*TAU,d=lerp(.86,1.02,r());soft(g,W/2+Math.cos(a)*W*.5*d,H/2+Math.sin(a)*H*.5*d,lerp(8,16,r()),lerp(6,11,r()),mix(P.deep,0x1d5560,.4),.22)}
+  for(let i=0;i<60;i++){const x=lerp(30,450,r()),y=lerp(26,294,r()),a=-.5+r()*.5,l=lerp(8,20,r());g.moveTo(x,y).lineTo(x+Math.cos(a)*l,y+Math.sin(a)*l).stroke({width:lerp(2,4,r()),color:i%3?0xffffff:P.deep,alpha:.06})}
+  for(let i=0;i<90;i++)g.circle(lerp(20,460,r()),lerp(16,304,r()),lerp(.5,1.1,r())).fill({color:0xffffff,alpha:.25});
+  bedSeason=sea;
 }
+// slow light: shafts from the upper left, caustic loops, drifting motes and mist
+const rays=[];{const r=rng(21);for(let i=0;i<6;i++)rays.push({o:lerp(-140,260,r()),w:lerp(18,52,r()),ph:r()*TAU,sp:lerp(.08,.2,r())})}
+const caus=[];{const r=rng(9);for(let i=0;i<26;i++)caus.push({x:lerp(30,450,r()),y:lerp(25,295,r()),s:lerp(9,20,r()),ph:r()*TAU,sp:lerp(.3,.6,r())})}
+const motes=[];{const r=rng(13);for(let i=0;i<18;i++)motes.push({x:r()*W,y:r()*H,s:lerp(.8,2.2,r()),ph:r()*TAU,vx:lerp(-3,3,r()),vy:lerp(-5,-1.5,r())})}
+const mists=[];{const r=rng(17);for(let i=0;i<4;i++)mists.push({x:r()*W,y:r()*H,rx:lerp(80,140,r()),ry:lerp(40,70,r()),vx:lerp(2,5,r())})}
 
 /* ---------- gestures: what the firmware would do with sensor events ---------- */
 let swipes=[];
@@ -283,6 +303,7 @@ function step(dt){
     for(const w of waves){const along=w.dx?p.x:p.y;if(Math.abs(along-w.pos)<10){p.x+=w.dx*.8;p.y+=w.dy*.8}}}
   floaters=floaters.filter(p=>p.age<p.life&&p.x>-20&&p.x<W+20&&p.y>-20&&p.y<H+20);
   for(const f of flies){f.a+=rnd(-1,1)*dt*2;f.x=(f.x+Math.cos(f.a)*12*dt+W)%W;f.y=(f.y+Math.sin(f.a)*12*dt+H)%H;f.ph+=dt*rnd(1.5,3)}
+  for(const m of motes){m.x=(m.x+m.vx*dt+W)%W;m.y=(m.y+m.vy*dt+H)%H}
   draw(day,night,sea);
 }
 
@@ -364,11 +385,11 @@ function spine(f){
   return P;
 }
 function at(P,t){const i=clamp(Math.floor(t),0,N-2),u=clamp(t-i,0,1),a=P[i],b=P[i+1];return{x:lerp(a.x,b.x,u),y:lerp(a.y,b.y,u),nx:lerp(a.nx,b.nx,u),ny:lerp(a.ny,b.ny,u),w:lerp(a.w,b.w,u)}}
-function bodyPts(P,ox=0,oy=0){
-  const pts=[],h=P[0],ang=Math.atan2(h.fy,h.fx);
-  for(let k=0;k<=8;k++){const a=ang-Math.PI/2+Math.PI*k/8;pts.push(h.x+Math.cos(a)*h.w+ox,h.y+Math.sin(a)*h.w+oy)}
-  for(let i=1;i<N;i++)pts.push(P[i].x+P[i].nx*P[i].w+ox,P[i].y+P[i].ny*P[i].w+oy);
-  for(let i=N-1;i>=1;i--)pts.push(P[i].x-P[i].nx*P[i].w+ox,P[i].y-P[i].ny*P[i].w+oy);
+function bodyPts(P,ox=0,oy=0,wk=1){
+  const pts=[],h=P[0],ang=Math.atan2(h.fy,h.fx),hw=h.w*wk;
+  for(let k=0;k<=8;k++){const a=ang-Math.PI/2+Math.PI*k/8;pts.push(h.x+Math.cos(a)*hw+ox,h.y+Math.sin(a)*hw+oy)}
+  for(let i=1;i<N;i++){const w=P[i].w*wk+(wk-1)*1.5;pts.push(P[i].x+P[i].nx*w+ox,P[i].y+P[i].ny*w+oy)}
+  for(let i=N-1;i>=1;i--){const w=P[i].w*wk+(wk-1)*1.5;pts.push(P[i].x-P[i].nx*w+ox,P[i].y-P[i].ny*w+oy)}
   return pts;
 }
 function patch(g,P,sp,color,alpha=1){
@@ -381,68 +402,98 @@ function patch(g,P,sp,color,alpha=1){
   if(pts.length>=6)g.poly(pts).fill({color:color??sp.col,alpha});
 }
 function fins(g,f,P){
-  const s=sizeOf(f),c=f.v.fin,q=P[3],flap=Math.sin(f.phase*.5)*.25;
-  for(const side of[1,-1]){const ang=Math.atan2(q.fy,q.fx)+side*(Math.PI*.72+flap),bx=q.x+q.nx*side*q.w*.8,by=q.y+q.ny*side*q.w*.8;
-    g.poly(petal(bx+Math.cos(ang)*f.len*s*.08,by+Math.sin(ang)*f.len*s*.08,ang,f.len*s*.1,f.len*s*.045)).fill({color:c,alpha:.55})}
-  const t=P[N-1],back=Math.atan2(-t.fy,-t.fx)+Math.sin(f.phase-4.6)*.3,TL=f.len*s*.27;
-  const tip=(da,l)=>[t.x+Math.cos(back+da)*l,t.y+Math.sin(back+da)*l];
-  const[a1,a2]=tip(.5,TL),[b1,b2]=tip(-.5,TL),[n1,n2]=tip(0,TL*.55),[c1,c2]=tip(.3,TL*.75),[d1,d2]=tip(-.3,TL*.75);
-  g.poly([t.x,t.y,c1,c2,a1,a2,n1,n2,b1,b2,d1,d2]).fill({color:c,alpha:.6});
+  const s=sizeOf(f),c=f.v.fin,q=P[3],flap=Math.sin(f.phase*.5)*.25,BL=f.len*s;
+  // pectoral fins: long see-through veils with fine rays, a faint outer layer and a brighter core
+  for(const side of[1,-1]){const ang=Math.atan2(q.fy,q.fx)+side*(Math.PI*.68+flap),bx=q.x+q.nx*side*q.w*.8,by=q.y+q.ny*side*q.w*.8;
+    for(const[k,al]of[[1.25,.2],[1,.38]])g.poly(petal(bx+Math.cos(ang)*BL*.11*k,by+Math.sin(ang)*BL*.11*k,ang,BL*.14*k,BL*.06*k)).fill({color:c,alpha:al});
+    for(const da of[-.22,0,.22])g.moveTo(bx,by).lineTo(bx+Math.cos(ang+da)*BL*.22,by+Math.sin(ang+da)*BL*.22).stroke({width:.5,color:0xffffff,alpha:.35})}
+  // dorsal fin: a thin translucent ridge along the back
+  const d0=at(P,3),d1=at(P,6.5),d2=at(P,9);g.moveTo(d0.x,d0.y).lineTo(d1.x,d1.y).lineTo(d2.x,d2.y).stroke({width:Math.max(1,BL*.025),color:c,alpha:.35});
+  // tail: a long, flowing, forked veil that trails behind the swim wave, three layers from mist to core
+  const t=P[N-1],back=Math.atan2(-t.fy,-t.fx)+Math.sin(f.phase-4.6)*.35,TL=BL*.42,lag=Math.sin(f.phase-5.4)*.28;
+  for(const[k,al]of[[1.25,.14],[1,.24],[.7,.4]]){const pts=[t.x+t.nx*t.w*.8,t.y+t.ny*t.w*.8];
+    for(let j=0;j<=12;j++){const u=j/12*2-1,a=back+u*.85+lag*(.5+.5*Math.abs(u)),l=TL*k*(.55+.45*Math.pow(Math.abs(u),.7));pts.push(t.x+Math.cos(a)*l,t.y+Math.sin(a)*l)}
+    pts.push(t.x-t.nx*t.w*.8,t.y-t.ny*t.w*.8);g.poly(pts).fill({color:c,alpha:al})}
+  for(const da of[.6,.3,0,-.3,-.6]){const a=back+da+lag*(.6+.4*Math.abs(da)),l=TL*(.7+.4*Math.abs(da));g.moveTo(t.x,t.y).lineTo(t.x+Math.cos(a)*l,t.y+Math.sin(a)*l).stroke({width:.6,color:0xffffff,alpha:.3})}
 }
+function shade(c,k){return((c>>16&255)*k|0)<<16|((c>>8&255)*k|0)<<8|((c&255)*k|0)}
 function petal(x,y,ang,l,w){const pts=[],ca=Math.cos(ang),sa=Math.sin(ang);for(let k=0;k<12;k++){const a=TAU*k/12,px=Math.cos(a)*l,py=Math.sin(a)*w;pts.push(x+px*ca-py*sa,y+px*sa+py*ca)}return pts}
 function notchedPad(cx,cy,r,a){const pts=[cx,cy];for(let k=0;k<=24;k++){const t=a+.32+(TAU-.64)*k/24;pts.push(cx+Math.cos(t)*r,cy+Math.sin(t)*r)}return pts}
 
 function draw(day,night,sea){
-  const{light,shadow,koi,fx,surface,dark,glow,ui}=L;
-  for(const g of[light,shadow,koi,fx,surface,dark,glow,ui])g.clear();
-  // dappled light on the bed
-  for(let i=0;i<6;i++){const x=W*(.5+.42*Math.sin(now*.07+i*1.7)),y=H*(.5+.4*Math.cos(now*.05+i*2.3));light.circle(x,y,70+20*Math.sin(now*.3+i)).fill({color:0x5fd4c8,alpha:.035*day})}
-  // koi, hidden ones under pads still drawn (pads cover them)
-  const order=[...fish].sort((a,b)=>sizeOf(a)-sizeOf(b));
-  for(const f of order){const P=spine(f);shadow.poly(bodyPts(P,5,7)).fill({color:0x021417,alpha:.28})}
+  const{light,shadow,aura,koi,fx,surface,mist,dark,glow,ui}=L,P0=PAL[sea];
+  for(const g of[light,shadow,aura,koi,fx,surface,mist,dark,glow,ui])g.clear();
+  // light from above: a bloom in the upper left, slow shafts across the water, caustic loops on the floor
+  for(let i=0;i<12;i++)light.circle(30,10,30+i*20).fill({color:0xfff1cf,alpha:.024*day});
+  for(const ry of rays){const k=.6+.4*Math.sin(now*ry.sp+ry.ph),o=ry.o+Math.sin(now*ry.sp*.7+ry.ph)*14,dx=.62,dy=1;
+    for(const[wk,al]of[[1.9,.008],[1.45,.01],[1,.014],[.55,.014]]){const w=ry.w*wk;light.poly([o,-10,o+w,-10,o+w*1.8+H*dx*1.3,H*1.3,o+H*dx*1.3,H*1.3]).fill({color:0xfff6dc,alpha:al*k*day})}}
+  for(const c of caus){const pts=[],x=c.x+Math.sin(now*.11+c.ph)*6,y=c.y+Math.cos(now*.09+c.ph)*4;
+    for(let k=0;k<16;k++){const a=k/16*TAU,rr=c.s*(1+.18*Math.sin(a*3+now*c.sp+c.ph)+.1*Math.sin(a*2-now*c.sp*.7));pts.push(x+Math.cos(a)*rr*1.3,y+Math.sin(a)*rr)}
+    const al=(.05+.035*Math.sin(now*c.sp*1.3+c.ph))*(.35+.65*day);light.poly(pts).stroke({width:2.2,color:0xeafffa,alpha:al*.35});light.poly(pts).stroke({width:.8,color:0xeafffa,alpha:al})}
+  // koi: soft shadows far below, then a faint aura, then the painted body
+  const order=[...fish].sort((a,b)=>sizeOf(a)-sizeOf(b)),sh=mix(P0.deep,0x0f2f4a,.5);
+  for(const f of order){const P=spine(f),t=P[N-1],bk=Math.atan2(-t.fy,-t.fx),TL=f.len*sizeOf(f)*.34;
+    for(const[wk,al]of[[1.7,.06],[1.3,.09],[1,.12]])shadow.poly(bodyPts(P,10,15,wk)).fill({color:sh,alpha:al});
+    for(const[sp,al]of[[.6,.03],[.4,.04]])shadow.poly([t.x+10,t.y+15,t.x+10+Math.cos(bk+sp)*TL,t.y+15+Math.sin(bk+sp)*TL,t.x+10+Math.cos(bk)*TL*.8,t.y+15+Math.sin(bk)*TL*.8,t.x+10+Math.cos(bk-sp)*TL,t.y+15+Math.sin(bk-sp)*TL]).fill({color:sh,alpha:al})}
+  for(const f of order){const P=spine(f),c=mix(f.v.base,0xfff4dc,.5);
+    for(const[wk,al]of[[2.5,.018],[2,.024],[1.5,.03]])aura.poly(bodyPts(P,0,0,wk)).fill({color:c,alpha:al*(.7+.6*night)})}
   for(const f of order){const P=spine(f);
     fins(koi,f,P);
     koi.poly(bodyPts(P)).fill(f.v.base);
-    for(const sp of f.spots)patch(koi,P,sp);
-    if(f.v.metal)patch(koi,P,{i0:.5,i1:11,c:0,hw:.32},0xffffff,.35);
-    else patch(koi,P,{i0:1,i1:10,c:.1,hw:.18},0xffffff,.12);
-    const h=P[0];for(const side of[1,-1])koi.circle(h.x+h.fx*h.w*.35+h.nx*side*h.w*.62,h.y+h.fy*h.w*.35+h.ny*side*h.w*.62,Math.max(.9,h.w*.16)).fill(0x111111);
+    patch(koi,P,{i0:.6,i1:14.5,c:-.62,hw:.42},shade(f.v.base,.86),.4); // the shaded flank gives the body roundness
+    // painted patches with soft edges: a wider faint wash under each solid patch
+    for(const sp of f.spots){patch(koi,P,{...sp,i0:sp.i0-.35,i1:sp.i1+.35,hw:sp.hw*1.2},sp.col,.4);patch(koi,P,sp)}
+    if(f.v.metal)patch(koi,P,{i0:.5,i1:11,c:.05,hw:.3},0xffffff,.45);
+    else patch(koi,P,{i0:1,i1:10.5,c:.18,hw:.16},0xffffff,.28);
+    patch(koi,P,{i0:2,i1:8,c:.2,hw:.06},0xffffff,.35); // the wet shine along the spine
+    const h=P[0];for(const side of[1,-1])koi.circle(h.x+h.fx*h.w*.35+h.nx*side*h.w*.62,h.y+h.fy*h.w*.35+h.ny*side*h.w*.62,Math.max(.9,h.w*.15)).fill(0x2a2224);
   }
   // food
-  for(const p of pellets){if(p.born>now)continue;fx.circle(p.x+1,p.y+1.4,2.4).fill({color:0x021417,alpha:.3});fx.circle(p.x,p.y,2.3).fill(0x8a5428);fx.circle(p.x-.6,p.y-.7,.8).fill({color:0xe8b27a,alpha:.9})}
+  for(const p of pellets){if(p.born>now)continue;fx.circle(p.x+1,p.y+1.4,2.4).fill({color:0x0f2f4a,alpha:.2});fx.circle(p.x,p.y,2.3).fill(0x9a6434);fx.circle(p.x-.6,p.y-.7,.8).fill({color:0xf0c48e,alpha:.9})}
   // ripples and waves
-  for(const r of ripples){const a=r.a*(1-r.r/r.max);fx.circle(r.x,r.y,r.r).stroke({width:1.4,color:0xdff7f2,alpha:a});if(r.r>8)fx.circle(r.x,r.y,r.r*.72).stroke({width:1,color:0xdff7f2,alpha:a*.5})}
+  for(const r of ripples){const a=r.a*(1-r.r/r.max);fx.circle(r.x,r.y,r.r).stroke({width:1.4,color:0xf2fffc,alpha:a});if(r.r>8)fx.circle(r.x,r.y,r.r*.72).stroke({width:1,color:0xf2fffc,alpha:a*.5})}
   for(const w of waves){for(const off of[0,12,22]){const pts=[];
       if(w.dx){for(let y=0;y<=H;y+=8)pts.push(w.pos-w.dx*off+Math.sin(y*.045+now*3)*5,y)}else{for(let x=0;x<=W;x+=8)pts.push(x,w.pos-w.dy*off+Math.sin(x*.045+now*3)*5)}
-      fx.poly(pts,false).stroke({width:off?1:1.8,color:0xe9fbf7,alpha:w.life*(off?.3:.55)})}}
+      fx.poly(pts,false).stroke({width:off?1:1.8,color:0xf6fffd,alpha:w.life*(off?.3:.55)})}}
   for(const s of sparks)fx.circle(s.x,s.y,1.6*s.life+.4).fill({color:0xffffff,alpha:s.life});
   // surface: petals, leaves, lily pads, flowers
   for(const p of floaters){const fade=Math.min(1,p.age,(p.life-p.age)/3);
     if(p.k==='spring')surface.poly(petal(p.x,p.y,p.a,4,2.4)).fill({color:p.c,alpha:fade});
     else{surface.poly(petal(p.x,p.y,p.a,6,3)).fill({color:p.c,alpha:fade});surface.moveTo(p.x-Math.cos(p.a)*6,p.y-Math.sin(p.a)*6).lineTo(p.x+Math.cos(p.a)*6,p.y+Math.sin(p.a)*6).stroke({width:.6,color:0x5a2a10,alpha:fade*.6})}}
   for(const p of pads){const a=p.a+Math.sin(now*.4+p.x)*.05;
-    surface.poly(notchedPad(p.x+4,p.y+6,p.r,a)).fill({color:0x021417,alpha:.3});
-    surface.poly(notchedPad(p.x,p.y,p.r,a)).fill(sea==='autumn'?0x6f8a3a:sea==='winter'?0x4f7a5e:0x4c8a3a);
+    for(const[k,al]of[[1.15,.07],[1,.12]])surface.poly(notchedPad(p.x+8,p.y+12,p.r*k,a)).fill({color:sh,alpha:al});
+    surface.poly(notchedPad(p.x,p.y,p.r,a)).fill(P0.pad);
+    surface.poly(notchedPad(p.x-p.r*.14,p.y-p.r*.14,p.r*.8,a)).fill({color:P0.padLit,alpha:.4});
+    surface.poly(notchedPad(p.x-p.r*.22,p.y-p.r*.22,p.r*.5,a)).fill({color:P0.padLit,alpha:.3});
     for(let k=1;k<8;k++){const t=a+.32+(TAU-.64)*k/8;surface.moveTo(p.x,p.y).lineTo(p.x+Math.cos(t)*p.r*.85,p.y+Math.sin(t)*p.r*.85)}
-    surface.stroke({width:.8,color:0x9fd17f,alpha:.35});
-    surface.poly(notchedPad(p.x,p.y,p.r,a)).stroke({width:1.2,color:0x2f6a2a,alpha:.8});
-    if(sea==='winter')surface.circle(p.x-p.r*.25,p.y-p.r*.2,p.r*.38).fill({color:0xffffff,alpha:.55})}
+    surface.stroke({width:.7,color:P0.vein,alpha:.4});
+    surface.poly(notchedPad(p.x,p.y,p.r,a)).stroke({width:1,color:mix(P0.pad,0x24503a,.45),alpha:.5});
+    surface.arc(p.x,p.y,p.r-1,Math.PI*.95,Math.PI*1.55).stroke({width:1.2,color:0xffffff,alpha:.35}); // sun catching the upper rim
+    if(sea==='winter')soft(surface,p.x-p.r*.25,p.y-p.r*.2,p.r*.34,p.r*.3,0xffffff,.8)}
+  const lotus=[];
   if(sea==='summer'||sea==='spring'){const p=pads[0],q=pads[1];
-    for(const[fp,col]of[[p,0xf6a5c0],[q,0xfff1f5]]){const cx=fp.x+fp.r*.2,cy=fp.y-fp.r*.15;
-      for(let k=0;k<8;k++){const a=k*TAU/8+now*.05;surface.poly(petal(cx+Math.cos(a)*5,cy+Math.sin(a)*5,a,7,3.4)).fill(col)}
-      for(let k=0;k<5;k++){const a=k*TAU/5+.3;surface.poly(petal(cx+Math.cos(a)*3,cy+Math.sin(a)*3,a,4.5,2.4)).fill(0xffd6e4)}
-      surface.circle(cx,cy,2.4).fill(0xf5c542)}}
+    for(const[fp,col]of[[p,0xf8b8cf],[q,0xfff3f7]]){const cx=fp.x+fp.r*.2,cy=fp.y-fp.r*.15;lotus.push([cx,cy,col]);
+      for(let k=0;k<8;k++){const a=k*TAU/8+now*.05;surface.poly(petal(cx+Math.cos(a)*5,cy+Math.sin(a)*5,a,7,3.4)).fill({color:col,alpha:.92})}
+      for(let k=0;k<5;k++){const a=k*TAU/5+.3;surface.poly(petal(cx+Math.cos(a)*3,cy+Math.sin(a)*3,a,4.5,2.4)).fill(0xffe0ea)}
+      surface.circle(cx,cy,2.4).fill(0xf7d26a)}}
+  // drifting mist over the whole pond, and a pale haze toward the edges, like looking through a dream
+  for(const m of mists){const x=((m.x+now*m.vx)%(W+2*m.rx))-m.rx;soft(mist,x,m.y+Math.sin(now*.05+m.rx)*10,m.rx,m.ry,0xffffff,.09*(.4+.6*day))}
+  for(const[w,al]of[[80,.02],[62,.02],[46,.025],[32,.03],[20,.035],[10,.045]])mist.rect(0,0,W,H).stroke({width:w,color:0xf4fffd,alpha:al*(.35+.65*day)});
   // the shadow of your hand over the pond
   const hand=hold?{x:240,y:52,k:Math.min(1,(now-hold.t0)/2)}:lure?{x:lure.x,y:lure.y-40,k:.6}:null;
-  if(hand)for(let i=5;i>0;i--)ui.circle(hand.x,hand.y,22+i*9*hand.k).fill({color:0x021417,alpha:.05*hand.k});
+  if(hand)for(let i=5;i>0;i--)ui.circle(hand.x,hand.y,22+i*9*hand.k).fill({color:0x0f2f4a,alpha:.05*hand.k});
   if(hold){const k=Math.min(1,(now-hold.t0)/2);ui.arc(240,52,16,-Math.PI/2,-Math.PI/2+TAU*k).stroke({width:3,color:0xffffff,alpha:.85})}
-  // night
-  if(night>0)dark.rect(0,0,W,H).fill({color:0x0a1033,alpha:.62*night});
-  const dusk=Math.max(0,1-Math.abs(night-.5)*2.2);if(dusk>0)dark.rect(0,0,W,H).fill({color:0xff8a3d,alpha:.12*dusk});
+  // night: deep blue, not black; dusk a warm wash
+  if(night>0)dark.rect(0,0,W,H).fill({color:0x0b1a4a,alpha:.6*night});
+  const dusk=Math.max(0,1-Math.abs(night-.5)*2.2);if(dusk>0)dark.rect(0,0,W,H).fill({color:0xff9a5a,alpha:.12*dusk});
   if(S.set.rain)dark.rect(0,0,W,H).fill({color:0x2b3a44,alpha:.18});
-  // snow (above the water) and fireflies
+  // things that glow through the dark: moonlight on the water, the koi's own soft light, lotus blooms, motes, snow, fireflies
+  if(night>0){for(let i=0;i<22;i++)glow.ellipse(W*.74,H*.24,10+i*5.5,7+i*3.7).fill({color:0xbcd6ff,alpha:.013*night});
+    for(const f of order){const P=spine(f),c=mix(f.v.base,0xffe8c0,.4);for(const[wk,al]of[[3.2,.014],[2.7,.018],[2.2,.024],[1.7,.03],[1.25,.04]])glow.poly(bodyPts(P,0,0,wk)).fill({color:c,alpha:al*night})}}
+  for(const[cx,cy]of lotus)for(let i=0;i<4;i++)glow.circle(cx,cy,8+i*7).fill({color:0xfff0d8,alpha:.04*(.5+night)});
+  for(const m of motes){const b=.5+.5*Math.sin(now*.8+m.ph);for(const[k,al]of[[4.5,.015],[3.5,.02],[2.6,.03],[1.8,.05],[1,.5]])glow.circle(m.x,m.y,m.s*k).fill({color:0xfff6dd,alpha:al*b*(.5+.5*night)})}
   for(const d of drops){const k=1-d.t/1.2;if(k>0)glow.circle(d.x,d.y-k*10,.8+k*2.2).fill({color:0xffffff,alpha:.9})}
-  if(night>.35&&sea!=='winter')for(const f of flies){const b=Math.max(0,Math.sin(f.ph))*(night-.35)/.65;glow.circle(f.x,f.y,7).fill({color:0xd8ff6a,alpha:.12*b});glow.circle(f.x,f.y,1.6).fill({color:0xf4ffc0,alpha:.9*b})}
+  if(night>.35&&sea!=='winter')for(const f of flies){const b=Math.max(0,Math.sin(f.ph))*(night-.35)/.65;for(const[r,al]of[[9,.025],[6.5,.035],[4.5,.05],[3,.07]])glow.circle(f.x,f.y,r).fill({color:0xd8ff6a,alpha:al*b});glow.circle(f.x,f.y,1.6).fill({color:0xf4ffc0,alpha:.9*b})}
 }
 
 /* ---------- side panel ---------- */
